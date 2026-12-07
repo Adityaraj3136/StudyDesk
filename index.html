@@ -1562,7 +1562,7 @@
          SECTION 1: STATE & PHASE 2 EXTENSION HOOKS
          ======================================================================== */
       const STORAGE_KEY = "studyDesk.v1";
-      const SCHEMA_VERSION = 1;
+      const SCHEMA_VERSION = 2;
 
       /**
        * Creates the initial preloaded notebook state.
@@ -1605,7 +1605,21 @@
             id: "subj-pm",
             group: "AKTU 7th Semester",
             name: "Project Management",
-            items: []
+            items: [
+              {
+                id: "item-pm-boe070",
+                type: "playlist",
+                videoId: null,
+                playlistId: "PLRLB5WCqU54VtetcXjKSDJ5AluOBxOeEX",
+                channelId: null,
+                title: "U1 P1 | Characteristics of a project, types of project | Project Management | AKTU Final | BOE070",
+                url: "https://www.youtube.com/playlist?list=PLRLB5WCqU54VtetcXjKSDJ5AluOBxOeEX",
+                watched: false,
+                isSample: false,
+                addedAt: Date.now(),
+                lastPlaylistIndex: 0
+              }
+            ]
           },
           {
             id: "subj-linux",
@@ -1708,6 +1722,9 @@
             return;
           }
           state = migrateState(parsed);
+          if ((Number(parsed.version) || 1) < SCHEMA_VERSION) {
+            saveState();
+          }
         } catch (err) {
           console.warn("Could not read saved state, using defaults:", err);
         }
@@ -1715,15 +1732,41 @@
 
       function migrateState(parsed) {
         const base = createDefaultState();
+        const prevVersion = Number(parsed.version) || 1;
+        const subjects = parsed.subjects.map(normalizeSubject);
+
+        if (prevVersion < 2) {
+          const pm = subjects.find(function (s) {
+            return s.id === "subj-pm" || s.name.toLowerCase() === "project management";
+          });
+          const plId = "PLRLB5WCqU54VtetcXjKSDJ5AluOBxOeEX";
+          if (pm && !pm.items.some(function (i) { return i.playlistId === plId; })) {
+            pm.items.push({
+              id: "item-pm-boe070",
+              type: "playlist",
+              videoId: null,
+              playlistId: plId,
+              channelId: null,
+              title: "U1 P1 | Characteristics of a project, types of project | Project Management | AKTU Final | BOE070",
+              url: "https://www.youtube.com/playlist?list=" + plId,
+              watched: false,
+              isSample: false,
+              addedAt: Date.now(),
+              lastPlaylistIndex: 0,
+              startSeconds: 0
+            });
+          }
+        }
+
         return {
           version: SCHEMA_VERSION,
           theme: parsed.theme === "lamp" ? "lamp" : "paper",
           activeSubjectId: typeof parsed.activeSubjectId === "string"
             ? parsed.activeSubjectId
-            : (parsed.subjects[0] ? parsed.subjects[0].id : null),
+            : (subjects[0] ? subjects[0].id : null),
           activeItemId: typeof parsed.activeItemId === "string" ? parsed.activeItemId : null,
           lastPlayed: parsed.lastPlayed && typeof parsed.lastPlayed === "object" ? parsed.lastPlayed : null,
-          subjects: parsed.subjects.map(normalizeSubject),
+          subjects: subjects,
           positions: parsed.positions && typeof parsed.positions === "object" ? parsed.positions : {},
           notes: parsed.notes && typeof parsed.notes === "object" ? parsed.notes : {},
           sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
@@ -1792,6 +1835,9 @@
             );
             if (!ok) return;
             state = migrateState(parsed);
+          if ((Number(parsed.version) || 1) < SCHEMA_VERSION) {
+            saveState();
+          }
             ensureActiveSubjectValid();
             saveState();
             applyTheme(state.theme);
