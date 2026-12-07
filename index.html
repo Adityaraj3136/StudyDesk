@@ -7,13 +7,8 @@
   <meta name="description" content="Study Desk — Distraction-free YouTube lecture notebook, study timer, and timestamped notes.">
   <meta name="theme-color" content="#F6F1E7">
   <title>Study Desk</title>
-
-  <!--
-    PWA Hook (Phase 2):
-    To convert to an installable PWA, add manifest.json + sw.js in this folder
-    and uncomment the line below:
-    <link rel="manifest" href="./manifest.json">
-  -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -163,7 +158,7 @@
        ========================================================================== */
     .desk-shell {
       display: grid;
-      grid-template-columns: 248px minmax(0, 1fr);
+      grid-template-columns: 276px minmax(0, 1fr);
       min-height: 100vh;
     }
 
@@ -259,7 +254,7 @@
     .subject-tab-btn {
       flex: 1;
       text-align: left;
-      padding: 9px 10px 9px 18px;
+      padding: 9px 14px 9px 18px;
       display: flex;
       flex-direction: column;
       gap: 2px;
@@ -291,9 +286,8 @@
       font-size: 13.5px;
       font-weight: 500;
       color: var(--c-ink);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      line-height: 1.3;
+      word-break: break-word;
     }
 
     .subject-row.is-active .subject-name {
@@ -306,22 +300,39 @@
       font-size: 11px;
       color: var(--c-graphite);
       display: flex;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+    }
+
+    .subject-exam-tag {
+      color: var(--c-accent);
     }
 
     .subject-row-actions {
+      position: absolute;
+      right: 6px;
+      top: 50%;
+      transform: translateY(-50%);
       display: flex;
       align-items: center;
-      padding-right: 6px;
+      padding: 2px 3px;
       gap: 1px;
+      background-color: var(--c-index);
+      border: 1px solid var(--c-rule-strong);
+      border-radius: 2px;
       opacity: 0;
+      pointer-events: none;
       transition: opacity var(--t-fast);
     }
 
-    .subject-row:hover .subject-row-actions,
-    .subject-row:focus-within .subject-row-actions,
     .subject-row.is-active .subject-row-actions {
+      background-color: var(--c-paper);
+    }
+
+    .subject-row:hover .subject-row-actions,
+    .subject-row:focus-within .subject-row-actions {
       opacity: 1;
+      pointer-events: auto;
     }
 
     .icon-btn {
@@ -350,6 +361,83 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
+    }
+
+    .backup-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .speed-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--c-rule-strong);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .speed-group .btn-speed-step {
+      padding: 2px 7px;
+      border: 0;
+      border-radius: 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .speed-group .speed-val {
+      padding: 2px 7px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      border-left: 1px solid var(--c-rule);
+      border-right: 1px solid var(--c-rule);
+      background-color: var(--c-index);
+      min-width: 44px;
+      text-align: center;
+    }
+
+    .track-select {
+      padding: 3px 6px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      background-color: var(--c-paper);
+      border: 1px solid var(--c-rule-strong);
+      border-radius: 2px;
+      color: var(--c-ink);
+    }
+
+    .note-inline-edit {
+      width: 100%;
+      font-family: var(--font-hand);
+      font-size: 17.5px;
+      line-height: 24px;
+      padding: 1px 6px;
+      border: 1px solid var(--c-accent);
+      background-color: var(--c-paper);
+      color: var(--c-ink);
+      border-radius: 2px;
+    }
+
+    .shortcuts-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-top: 6px;
+    }
+
+    .shortcuts-table td {
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--c-rule);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid var(--c-rule-strong);
+      background-color: var(--c-index);
+      border-radius: 2px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
     }
 
     /* --- Buttons & Inputs (Ink & Paper, Zero Gradients) --- */
@@ -1300,6 +1388,17 @@
           <svg class="ico" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
           Add subject
         </button>
+        <div class="backup-row">
+          <button type="button" class="btn btn-sm" id="export-btn" title="Export backup JSON">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/></svg>
+            Export
+          </button>
+          <button type="button" class="btn btn-sm" id="import-btn" title="Import backup JSON">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M8 10V2.5M5 5.5L8 2.5l3 3M3 12.5h10"/></svg>
+            Import
+          </button>
+        </div>
+        <input type="file" id="import-file-input" accept="application/json,.json" class="sr-only">
       </div>
     </aside>
 
@@ -1319,26 +1418,20 @@
         </div>
 
         <div class="topbar-right">
-          <div class="study-ledger-pill" id="study-summary-pill" title="Logged study sessions">
-            <span>Today <strong class="mono" id="today-time-stat">0m</strong></span>
+          <button type="button" class="study-ledger-pill" id="daily-goal-btn" title="Click to set daily study goal">
+            <span>Today <strong class="mono" id="today-time-stat">0m</strong> / <span class="mono" id="daily-goal-stat">120m</span></span>
             <span>Week <strong class="mono" id="week-time-stat">0m</strong></span>
-          </div>
+            <span>Streak <strong class="mono" id="streak-stat">0d</strong></span>
+          </button>
+
+          <button type="button" class="btn btn-sm" id="shortcuts-btn" title="Keyboard shortcuts (?)">
+            Keys
+          </button>
 
           <button type="button" class="btn btn-sm" id="theme-toggle-btn" title="Switch paper or lamp-lit theme">
             <svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1"/></svg>
             <span id="theme-toggle-label">Lamp-lit</span>
           </button>
-
-          <button type="button" class="btn btn-sm" id="export-btn" title="Export backup JSON">
-            <svg class="ico" viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/></svg>
-            Export
-          </button>
-
-          <button type="button" class="btn btn-sm" id="import-btn" title="Import backup JSON">
-            <svg class="ico" viewBox="0 0 16 16"><path d="M8 10V2.5M5 5.5L8 2.5l3 3M3 12.5h10"/></svg>
-            Import
-          </button>
-          <input type="file" id="import-file-input" accept="application/json,.json" class="sr-only">
         </div>
       </header>
 
@@ -1358,8 +1451,8 @@
         <div class="timer-presets">
           <button type="button" class="btn btn-sm preset-btn is-selected" data-work="25" data-break="5">25 / 5</button>
           <button type="button" class="btn btn-sm preset-btn" data-work="50" data-break="10">50 / 10</button>
-          <div class="custom-timer-pop">
-            <label for="custom-work-min">Custom</label>
+          <button type="button" class="btn btn-sm" id="toggle-custom-timer-btn" aria-expanded="false">Custom</button>
+          <div class="custom-timer-pop is-hidden" id="custom-timer-pop">
             <input type="number" id="custom-work-min" min="1" max="180" value="40" aria-label="Custom study minutes">
             <span>/</span>
             <input type="number" id="custom-break-min" min="1" max="60" value="8" aria-label="Custom break minutes">
@@ -1425,8 +1518,14 @@
               <span class="mono" id="player-time-readout" style="color: var(--c-graphite);">0:00 / 0:00</span>
             </div>
             <div class="player-subbar-right">
-              <button type="button" class="btn btn-sm is-hidden" id="playlist-prev-track-btn">Prev playlist item</button>
-              <button type="button" class="btn btn-sm is-hidden" id="playlist-next-track-btn">Next playlist item</button>
+              <div class="speed-group" title="Playback speed (- / + keys)">
+                <button type="button" class="btn btn-speed-step" id="speed-down-btn" aria-label="Decrease playback speed">-</button>
+                <span class="speed-val" id="speed-readout">1x</span>
+                <button type="button" class="btn btn-speed-step" id="speed-up-btn" aria-label="Increase playback speed">+</button>
+              </div>
+              <button type="button" class="btn btn-sm is-hidden" id="playlist-prev-track-btn">Prev track</button>
+              <select class="track-select is-hidden" id="playlist-track-select" aria-label="Jump to playlist track"></select>
+              <button type="button" class="btn btn-sm is-hidden" id="playlist-next-track-btn">Next track</button>
             </div>
           </div>
 
@@ -1434,7 +1533,10 @@
           <section class="notes-section" aria-label="Timestamped notes">
             <div class="section-head">
               <h2>Lecture Notes</h2>
-              <span class="section-head-note" id="notes-scope-label">No lecture loaded</span>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="section-head-note" id="notes-scope-label">No lecture loaded</span>
+                <button type="button" class="btn btn-sm is-hidden" id="copy-notes-btn">Copy notes</button>
+              </div>
             </div>
 
             <form class="note-composer" id="note-form">
@@ -1547,11 +1649,35 @@
         <label for="subject-custom-group-input">New group heading</label>
         <input type="text" class="field" id="subject-custom-group-input" maxlength="60" placeholder="e.g., Gate Prep">
       </div>
+      <div class="dialog-field-group">
+        <label for="subject-exam-input">Exam date (optional countdown)</label>
+        <input type="date" class="field" id="subject-exam-input">
+      </div>
       <div class="dialog-actions">
         <button type="button" class="btn" id="subject-dialog-cancel">Cancel</button>
         <button type="submit" class="btn btn-ink" id="subject-dialog-save">Save</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Keyboard Shortcuts Reference Dialog -->
+  <dialog class="desk-dialog" id="shortcuts-dialog">
+    <h3 class="dialog-title">Keyboard Shortcuts</h3>
+    <table class="shortcuts-table">
+      <tbody>
+        <tr><td><span class="kbd">Space</span></td><td>Play / pause lecture</td></tr>
+        <tr><td><span class="kbd">Left Arrow</span></td><td>Seek backward 10s</td></tr>
+        <tr><td><span class="kbd">Right Arrow</span></td><td>Seek forward 10s</td></tr>
+        <tr><td><span class="kbd">+</span> or <span class="kbd">=</span></td><td>Increase playback speed</td></tr>
+        <tr><td><span class="kbd">-</span></td><td>Decrease playback speed</td></tr>
+        <tr><td><span class="kbd">F</span></td><td>Toggle Focus Mode</td></tr>
+        <tr><td><span class="kbd">N</span></td><td>Jump to note composer</td></tr>
+        <tr><td><span class="kbd">?</span></td><td>Open this shortcut list</td></tr>
+      </tbody>
+    </table>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ink" id="shortcuts-dialog-close">Close</button>
+    </div>
   </dialog>
 
   <script>
@@ -1662,16 +1788,18 @@
             breakMinutes: 5,
             soundEnabled: true
           },
-          // Phase 2 reserved hooks (inert in Phase 1, preserved in export/import)
+          // Phase 2 active features (goal, speed, exam countdowns, shortcuts)
           phase2: {
             dailyGoalMinutes: 120,
             playbackSpeed: 1,
             todaysPlan: [],
             examCountdowns: {},
-            shortcutsEnabled: false
+            shortcutsEnabled: true
           }
         };
       }
+
+      const SPEED_PRESETS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 
       let state = createDefaultState();
 
@@ -1682,7 +1810,10 @@
         ytLoadFailed: false,
         currentVideoId: null,
         currentTrackTitle: "",
+        playlistLength: 0,
+        playlistIndex: 0,
         isPlaylistLoaded: false,
+        editingNoteId: null,
         pendingLoadItem: null,
         pendingSeekSeconds: null,
         pendingAutoplay: false,
@@ -1784,6 +1915,7 @@
           id: String(subj.id || uid("subj")),
           group: String(subj.group || "Additional Courses"),
           name: String(subj.name || "Untitled Subject"),
+          examDate: typeof subj.examDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(subj.examDate) ? subj.examDate : null,
           items: Array.isArray(subj.items) ? subj.items.map(normalizeItem) : []
         };
       }
@@ -2121,6 +2253,7 @@
             iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
           }
         } catch (_) {}
+        applyPlaybackSpeedToPlayer();
         if (runtime.pendingLoadItem) {
           const item = runtime.pendingLoadItem;
           const autoplay = runtime.pendingAutoplay;
@@ -2137,6 +2270,7 @@
 
         if (event.data === YT.PlayerState.PLAYING) {
           hideOverlay();
+          applyPlaybackSpeedToPlayer();
           syncMetadataFromPlayer(item);
           startPositionTracking();
         } else if (event.data === YT.PlayerState.PAUSED) {
@@ -2228,10 +2362,16 @@
           }
           runtime.currentTrackTitle = (data && data.title) ? data.title : "";
           if (item.type === "playlist" || (item.type === "channel" && item.playlistId)) {
+            const list = runtime.ytPlayer.getPlaylist();
             const idx = runtime.ytPlayer.getPlaylistIndex();
+            runtime.playlistLength = Array.isArray(list) ? list.length : 0;
             if (typeof idx === "number" && idx >= 0) {
+              runtime.playlistIndex = idx;
               item.lastPlaylistIndex = idx;
             }
+          } else {
+            runtime.playlistLength = 0;
+            runtime.playlistIndex = 0;
           }
           // Auto-fill placeholder title with real YouTube title on first play
           if (
@@ -2244,11 +2384,59 @@
             renderQueue();
           }
           renderNowPlayingBar();
+          updatePlayerSubbar();
           saveState();
           renderNotes();
         } catch (_) {
           // Ignore transient player API read errors
         }
+      }
+
+      function applyPlaybackSpeedToPlayer() {
+        const rate = Number(state.phase2.playbackSpeed) || 1;
+        if (runtime.ytPlayer && typeof runtime.ytPlayer.setPlaybackRate === "function") {
+          try {
+            runtime.ytPlayer.setPlaybackRate(rate);
+          } catch (_) {}
+        }
+        const readout = document.getElementById("speed-readout");
+        if (readout) {
+          readout.textContent = rate + "x";
+        }
+      }
+
+      function stepPlaybackSpeed(delta) {
+        const cur = Number(state.phase2.playbackSpeed) || 1;
+        let idx = SPEED_PRESETS.indexOf(cur);
+        if (idx < 0) idx = SPEED_PRESETS.indexOf(1);
+        const nextIdx = Math.min(SPEED_PRESETS.length - 1, Math.max(0, idx + delta));
+        state.phase2.playbackSpeed = SPEED_PRESETS[nextIdx];
+        saveState();
+        applyPlaybackSpeedToPlayer();
+        renderNowPlayingBar();
+      }
+
+      function togglePlayPauseVideo() {
+        const player = runtime.ytPlayer;
+        if (!player || typeof YT === "undefined" || typeof player.getPlayerState !== "function") return;
+        const pState = player.getPlayerState();
+        if (pState === YT.PlayerState.PLAYING) {
+          player.pauseVideo();
+        } else {
+          hideOverlay();
+          player.playVideo();
+        }
+      }
+
+      function seekRelativeSeconds(deltaSec) {
+        const player = runtime.ytPlayer;
+        if (!player || typeof player.getCurrentTime !== "function" || typeof player.seekTo !== "function") return;
+        const cur = player.getCurrentTime() || 0;
+        const dur = (typeof player.getDuration === "function" ? player.getDuration() : 0) || 0;
+        let next = Math.max(0, cur + deltaSec);
+        if (dur > 0) next = Math.min(dur - 1, next);
+        player.seekTo(next, true);
+        updateLiveTimeIndicators();
       }
 
       function loadItemIntoPlayer(item, autoplay) {
@@ -2736,17 +2924,55 @@
       }
 
       function editNote(key, noteId) {
-        const list = state.notes[key];
-        if (!Array.isArray(list)) return;
-        const note = list.find(function (n) { return n.id === noteId; });
-        if (!note) return;
-        const nextText = prompt("Edit note at " + formatSeconds(note.time) + ":", note.text);
-        if (nextText === null) return;
-        const cleaned = nextText.trim();
-        if (!cleaned) return;
-        note.text = cleaned;
-        saveState();
+        runtime.editingNoteId = noteId;
         renderNotes();
+        const input = document.getElementById("inline-note-edit-" + noteId);
+        if (input) {
+          input.focus();
+          input.setSelectionRange(input.value.length, input.value.length);
+        }
+      }
+
+      function saveInlineNoteEdit(key, noteId, nextText) {
+        const list = state.notes[key];
+        runtime.editingNoteId = null;
+        if (!Array.isArray(list)) {
+          renderNotes();
+          return;
+        }
+        const note = list.find(function (n) { return n.id === noteId; });
+        const cleaned = String(nextText || "").trim();
+        if (note && cleaned) {
+          note.text = cleaned;
+          saveState();
+        }
+        renderNotes();
+      }
+
+      function copyActiveNotes() {
+        const item = getActiveItem();
+        const subj = getActiveSubject();
+        const key = getNotesKeyForActive();
+        if (!item || !key) return;
+        const notes = Array.isArray(state.notes[key]) ? state.notes[key] : [];
+        if (notes.length === 0) return;
+
+        const lines = [
+          "# " + (subj ? subj.name + " — " : "") + item.title,
+          ""
+        ].concat(notes.map(function (n) {
+          return "- [" + formatSeconds(n.time) + "] " + n.text;
+        }));
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(lines.join("\n")).then(function () {
+            const btn = document.getElementById("copy-notes-btn");
+            if (btn) {
+              btn.textContent = "Copied";
+              setTimeout(function () { btn.textContent = "Copy notes"; }, 1600);
+            }
+          }).catch(function () {});
+        }
       }
 
       /* ========================================================================
@@ -2966,9 +3192,19 @@
 
             const meta = document.createElement("div");
             meta.className = "subject-meta";
-            meta.textContent = totalCount
+            const metaText = document.createElement("span");
+            metaText.textContent = totalCount
               ? watchedCount + "/" + totalCount + " done"
               : "Empty";
+            meta.appendChild(metaText);
+
+            const examLabel = formatExamCountdown(subj.examDate);
+            if (examLabel) {
+              const examSpan = document.createElement("span");
+              examSpan.className = "subject-exam-tag";
+              examSpan.textContent = examLabel;
+              meta.appendChild(examSpan);
+            }
 
             tabBtn.appendChild(top);
             tabBtn.appendChild(meta);
@@ -3010,7 +3246,8 @@
         titleEl.textContent = subj.name;
         const done = subj.items.filter(i => i.watched).length;
         const total = subj.items.length;
-        progEl.textContent = done + " / " + total + " watched";
+        const examLabel = formatExamCountdown(subj.examDate);
+        progEl.textContent = done + " / " + total + " watched" + (examLabel ? " · " + examLabel : "");
       }
 
       function renderNowPlayingBar() {
@@ -3032,6 +3269,11 @@
         const parts = [];
         if (subj) parts.push(subj.name);
         parts.push(typeLabel);
+        if (runtime.playlistLength > 0) {
+          parts.push("Track " + (runtime.playlistIndex + 1) + "/" + runtime.playlistLength);
+        }
+        const rate = Number(state.phase2.playbackSpeed) || 1;
+        if (rate !== 1) parts.push(rate + "x");
         if (item.isSample) parts.push("Sample");
         metaEl.textContent = parts.join(" · ");
       }
@@ -3169,6 +3411,9 @@
         const nextBtn = document.getElementById("next-queue-btn");
         const plPrev = document.getElementById("playlist-prev-track-btn");
         const plNext = document.getElementById("playlist-next-track-btn");
+        const plSelect = document.getElementById("playlist-track-select");
+
+        applyPlaybackSpeedToPlayer();
 
         if (!item) {
           watchBtn.disabled = true;
@@ -3177,6 +3422,7 @@
           nextBtn.disabled = true;
           plPrev.classList.add("is-hidden");
           plNext.classList.add("is-hidden");
+          plSelect.classList.add("is-hidden");
           return;
         }
 
@@ -3188,6 +3434,20 @@
         const isPl = item.type === "playlist" || (item.type === "channel" && Boolean(item.playlistId));
         plPrev.classList.toggle("is-hidden", !isPl);
         plNext.classList.toggle("is-hidden", !isPl);
+
+        if (isPl && runtime.playlistLength > 0) {
+          plSelect.classList.remove("is-hidden");
+          plSelect.innerHTML = "";
+          for (let i = 0; i < runtime.playlistLength; i += 1) {
+            const opt = document.createElement("option");
+            opt.value = String(i);
+            opt.textContent = "Track " + (i + 1) + " / " + runtime.playlistLength;
+            if (i === runtime.playlistIndex) opt.selected = true;
+            plSelect.appendChild(opt);
+          }
+        } else {
+          plSelect.classList.add("is-hidden");
+        }
       }
 
       function renderNotes() {
@@ -3198,6 +3458,7 @@
         const scopeEl = document.getElementById("notes-scope-label");
         const inputEl = document.getElementById("note-input");
         const submitEl = document.getElementById("note-submit-btn");
+        const copyBtn = document.getElementById("copy-notes-btn");
 
         listEl.innerHTML = "";
 
@@ -3205,6 +3466,7 @@
           scopeEl.textContent = "No lecture loaded";
           inputEl.disabled = true;
           submitEl.disabled = true;
+          copyBtn.classList.add("is-hidden");
           emptyEl.classList.remove("is-hidden");
           emptyEl.textContent = "Load a lecture to take timestamped notes. Click any timestamp in the margin to jump straight to that moment.";
           return;
@@ -3214,6 +3476,7 @@
         submitEl.disabled = false;
         const notes = Array.isArray(state.notes[key]) ? state.notes[key] : [];
         scopeEl.textContent = notes.length + (notes.length === 1 ? " note" : " notes") + " · " + truncateText(item.title, 34);
+        copyBtn.classList.toggle("is-hidden", notes.length === 0);
 
         if (notes.length === 0) {
           emptyEl.classList.remove("is-hidden");
@@ -3238,7 +3501,35 @@
 
           const body = document.createElement("div");
           body.className = "note-body";
-          body.textContent = note.text;
+
+          if (runtime.editingNoteId === note.id) {
+            const editInput = document.createElement("input");
+            editInput.type = "text";
+            editInput.className = "note-inline-edit";
+            editInput.id = "inline-note-edit-" + note.id;
+            editInput.value = note.text;
+            let done = false;
+            editInput.addEventListener("keydown", function (ev) {
+              if (ev.key === "Enter") {
+                ev.preventDefault();
+                done = true;
+                saveInlineNoteEdit(key, note.id, editInput.value);
+              } else if (ev.key === "Escape") {
+                ev.preventDefault();
+                done = true;
+                runtime.editingNoteId = null;
+                renderNotes();
+              }
+            });
+            editInput.addEventListener("blur", function () {
+              if (!done) {
+                saveInlineNoteEdit(key, note.id, editInput.value);
+              }
+            });
+            body.appendChild(editInput);
+          } else {
+            body.textContent = note.text;
+          }
 
           const actions = document.createElement("div");
           actions.className = "note-row-actions";
@@ -3282,7 +3573,14 @@
       }
 
       function renderTimerClockOnly() {
-        document.getElementById("timer-clock").textContent = formatSeconds(runtime.timer.remainingSeconds);
+        const formatted = formatSeconds(runtime.timer.remainingSeconds);
+        document.getElementById("timer-clock").textContent = formatted;
+        if (runtime.timer.running) {
+          const phaseLabel = runtime.timer.phase === "break" ? "Break" : "Study";
+          document.title = formatted + " · " + phaseLabel + " · Study Desk";
+        } else {
+          document.title = "Study Desk";
+        }
       }
 
       function renderResumeStrip() {
@@ -3330,7 +3628,9 @@
         });
 
         document.getElementById("today-time-stat").textContent = formatMinutes(todayTotal);
+        document.getElementById("daily-goal-stat").textContent = formatMinutes(state.phase2.dailyGoalMinutes || 120);
         document.getElementById("week-time-stat").textContent = formatMinutes(weekTotal);
+        document.getElementById("streak-stat").textContent = computeStudyStreak() + "d";
         document.getElementById("ledger-total-note").textContent = formatMinutes(weekTotal) + " this week";
 
         const tbody = document.getElementById("ledger-tbody");
@@ -3355,6 +3655,48 @@
         });
       }
 
+      function computeStudyStreak() {
+        const activeDays = new Set();
+        state.sessions.forEach(function (s) {
+          if ((Number(s.minutes) || 0) <= 0 || !s.completedAt) return;
+          const d = new Date(s.completedAt);
+          activeDays.add(localDayKey(d));
+        });
+        if (activeDays.size === 0) return 0;
+
+        const cursor = new Date();
+        cursor.setHours(0, 0, 0, 0);
+        // If nothing logged yet today, start checking from yesterday
+        if (!activeDays.has(localDayKey(cursor))) {
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        let streak = 0;
+        while (activeDays.has(localDayKey(cursor))) {
+          streak += 1;
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        return streak;
+      }
+
+      function localDayKey(dateObj) {
+        return dateObj.getFullYear() + "-" +
+          String(dateObj.getMonth() + 1).padStart(2, "0") + "-" +
+          String(dateObj.getDate()).padStart(2, "0");
+      }
+
+      function formatExamCountdown(examDateStr) {
+        if (!examDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(examDateStr)) return "";
+        const parts = examDateStr.split("-");
+        const exam = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const diffDays = Math.round((exam.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+        if (diffDays < 0) return "";
+        if (diffDays === 0) return "Exam today";
+        if (diffDays === 1) return "Exam tomorrow";
+        return "Exam in " + diffDays + "d";
+      }
+
       /* ========================================================================
          SECTION 9: SUBJECT MODAL & LINK INTAKE
          ======================================================================== */
@@ -3364,6 +3706,7 @@
         subjectDialogMode = { mode: "add", subjectId: null };
         document.getElementById("subject-dialog-title").textContent = "Add subject";
         document.getElementById("subject-name-input").value = "";
+        document.getElementById("subject-exam-input").value = "";
         document.getElementById("subject-group-field").classList.remove("is-hidden");
         populateGroupSelect();
         document.getElementById("subject-custom-group-field").classList.add("is-hidden");
@@ -3373,8 +3716,9 @@
 
       function openRenameSubjectDialog(subj) {
         subjectDialogMode = { mode: "rename", subjectId: subj.id };
-        document.getElementById("subject-dialog-title").textContent = "Rename subject";
+        document.getElementById("subject-dialog-title").textContent = "Edit subject";
         document.getElementById("subject-name-input").value = subj.name;
+        document.getElementById("subject-exam-input").value = subj.examDate || "";
         document.getElementById("subject-group-field").classList.remove("is-hidden");
         populateGroupSelect(subj.group);
         document.getElementById("subject-custom-group-field").classList.add("is-hidden");
@@ -3413,12 +3757,14 @@
         if (group === "__custom__") {
           group = document.getElementById("subject-custom-group-input").value.trim() || "Additional Courses";
         }
+        const examDate = document.getElementById("subject-exam-input").value || null;
 
         if (subjectDialogMode.mode === "add") {
           const newSubj = {
             id: uid("subj"),
             group: group,
             name: name,
+            examDate: examDate,
             items: []
           };
           state.subjects.push(newSubj);
@@ -3432,6 +3778,7 @@
           if (subj) {
             subj.name = name;
             subj.group = group;
+            subj.examDate = examDate;
             saveState();
             renderAll();
           }
@@ -3667,6 +4014,13 @@
             document.getElementById("custom-work-min").value,
             document.getElementById("custom-break-min").value
           );
+          document.getElementById("custom-timer-pop").classList.add("is-hidden");
+          document.getElementById("toggle-custom-timer-btn").setAttribute("aria-expanded", "false");
+        });
+        document.getElementById("toggle-custom-timer-btn").addEventListener("click", function () {
+          const pop = document.getElementById("custom-timer-pop");
+          const hidden = pop.classList.toggle("is-hidden");
+          this.setAttribute("aria-expanded", hidden ? "false" : "true");
         });
         document.getElementById("sound-toggle-btn").addEventListener("click", function () {
           state.timerPrefs.soundEnabled = !state.timerPrefs.soundEnabled;
@@ -3674,6 +4028,22 @@
           renderTimerUI();
         });
         document.getElementById("focus-mode-btn").addEventListener("click", toggleFocusMode);
+
+        // Daily goal & shortcuts dialog
+        document.getElementById("daily-goal-btn").addEventListener("click", function () {
+          const cur = state.phase2.dailyGoalMinutes || 120;
+          const nextRaw = prompt("Set daily study goal (minutes):", String(cur));
+          if (nextRaw === null) return;
+          state.phase2.dailyGoalMinutes = clampInt(nextRaw, 10, 720, cur);
+          saveState();
+          renderStudySummary();
+        });
+        document.getElementById("shortcuts-btn").addEventListener("click", function () {
+          document.getElementById("shortcuts-dialog").showModal();
+        });
+        document.getElementById("shortcuts-dialog-close").addEventListener("click", function () {
+          document.getElementById("shortcuts-dialog").close();
+        });
 
         // Resume strip
         document.getElementById("resume-go-btn").addEventListener("click", function () {
@@ -3715,6 +4085,18 @@
             runtime.ytPlayer.nextVideo();
           }
         });
+        document.getElementById("playlist-track-select").addEventListener("change", function (e) {
+          if (runtime.ytPlayer && typeof runtime.ytPlayer.playVideoAt === "function") {
+            runtime.ytPlayer.playVideoAt(Number(e.target.value) || 0);
+          }
+        });
+        document.getElementById("speed-down-btn").addEventListener("click", function () {
+          stepPlaybackSpeed(-1);
+        });
+        document.getElementById("speed-up-btn").addEventListener("click", function () {
+          stepPlaybackSpeed(1);
+        });
+        document.getElementById("copy-notes-btn").addEventListener("click", copyActiveNotes);
 
         // Add link intake
         document.getElementById("link-url-input").addEventListener("input", updateLinkInputPreview);
@@ -3740,6 +4122,58 @@
           addTimestampedNote(noteInput.value);
           noteInput.value = "";
           document.getElementById("note-captured-time").textContent = formatSeconds(getCurrentPlayerSecondsSafe());
+        });
+
+        // Blur mouse-clicked buttons so Space consistently controls Play/Pause
+        document.addEventListener("click", function (e) {
+          if (e.detail > 0) {
+            const btn = e.target && e.target.closest ? e.target.closest("button") : null;
+            if (btn) btn.blur();
+          }
+        });
+
+        // Keyboard shortcuts
+        document.addEventListener("keydown", function (e) {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          const target = e.target;
+          const tag = target && target.tagName ? target.tagName.toUpperCase() : "";
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (target && target.isContentEditable)) {
+            return;
+          }
+          if (document.getElementById("subject-dialog").open || document.getElementById("shortcuts-dialog").open) {
+            return;
+          }
+
+          if (e.code === "Space" || e.key === " ") {
+            e.preventDefault();
+            togglePlayPauseVideo();
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            seekRelativeSeconds(10);
+          } else if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            seekRelativeSeconds(-10);
+          } else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") {
+            e.preventDefault();
+            stepPlaybackSpeed(1);
+          } else if (e.key === "-" || e.key === "_" || e.code === "NumpadSubtract") {
+            e.preventDefault();
+            stepPlaybackSpeed(-1);
+          } else if (e.key === "f" || e.key === "F") {
+            e.preventDefault();
+            toggleFocusMode();
+          } else if (e.key === "n" || e.key === "N") {
+            if (!document.body.classList.contains("is-focus-mode")) {
+              const noteEl = document.getElementById("note-input");
+              if (noteEl && !noteEl.disabled) {
+                e.preventDefault();
+                noteEl.focus();
+              }
+            }
+          } else if (e.key === "?") {
+            e.preventDefault();
+            document.getElementById("shortcuts-dialog").showModal();
+          }
         });
 
         // Save position before page closes
@@ -3775,12 +4209,19 @@
         renderAll();
         initYouTubeIframeAPI();
         checkFileProtocolNotice();
+        registerServiceWorkerIfHttp();
 
         const initialItem = getActiveItem();
         if (initialItem) {
           loadItemIntoPlayer(initialItem, false);
         } else {
           showEmptySubjectOverlay();
+        }
+      }
+
+      function registerServiceWorkerIfHttp() {
+        if (window.location.protocol.startsWith("http") && "serviceWorker" in navigator) {
+          navigator.serviceWorker.register("./sw.js").catch(function () {});
         }
       }
 
