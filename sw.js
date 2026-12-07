@@ -1,10 +1,12 @@
-const CACHE_NAME = "study-desk-shell-v1";
+const CACHE_NAME = "study-desk-shell-v2";
 const SHELL_ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(SHELL_ASSETS);
+      return cache.addAll(SHELL_ASSETS.map(function (url) {
+        return new Request(url, { cache: "no-cache" });
+      }));
     })
   );
   self.skipWaiting();
@@ -28,9 +30,10 @@ self.addEventListener("fetch", function (event) {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for same-origin shell so GitHub Pages updates propagate immediately
+  // Revalidate with origin (bypass GitHub Pages 10-min HTTP cache) so updates appear immediately
+  const req = new Request(event.request, { cache: "no-cache" });
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then(function (response) {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(function (cache) {

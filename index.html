@@ -2540,14 +2540,16 @@
           startPositionTracking();
         } else if (event.data === YT.PlayerState.CUED) {
           syncMetadataFromPlayer(item);
-          // YouTube sometimes populates getPlaylist() a beat after CUED fires
+          // YouTube sometimes populates getPlaylist() slightly after CUED fires
           if (item.type === "playlist" || (item.type === "channel" && item.playlistId)) {
-            setTimeout(function () {
-              const cur = getActiveItem();
-              if (cur && cur.id === item.id) {
-                syncMetadataFromPlayer(cur);
-              }
-            }, 600);
+            [500, 1500].forEach(function (delayMs) {
+              setTimeout(function () {
+                const cur = getActiveItem();
+                if (cur && cur.id === item.id) {
+                  syncMetadataFromPlayer(cur);
+                }
+              }, delayMs);
+            });
           }
         } else if (event.data === YT.PlayerState.PAUSED) {
           saveCurrentPlaybackPosition();
