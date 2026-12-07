@@ -1,0 +1,3745 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="description" content="Study Desk — Distraction-free YouTube lecture notebook, study timer, and timestamped notes.">
+  <meta name="theme-color" content="#F6F1E7">
+  <title>Study Desk</title>
+
+  <!--
+    PWA Hook (Phase 2):
+    To convert to an installable PWA, add manifest.json + sw.js in this folder
+    and uncomment the line below:
+    <link rel="manifest" href="./manifest.json">
+  -->
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Patrick+Hand&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS — DESK NOTEBOOK (STRICT 5-COLOR PALETTE PER THEME)
+       Colors:
+         1. --c-paper    (primary page surface)
+         2. --c-index    (tabbed index / input surface)
+         3. --c-ink      (primary ink text & rules)
+         4. --c-graphite (muted secondary text & hairline rules)
+         5. --c-accent   (faded margin-red)
+       ========================================================================== */
+    :root,
+    [data-theme="paper"] {
+      --c-paper: #F6F1E7;
+      --c-index: #EBE4D5;
+      --c-ink: #1E1B18;
+      --c-graphite: #685F54;
+      --c-accent: #9E3B33;
+      --c-rule: rgba(30, 27, 24, 0.16);
+      --c-rule-strong: rgba(30, 27, 24, 0.34);
+      --c-margin-line: rgba(158, 59, 51, 0.35);
+      --c-ruled-line: rgba(104, 95, 84, 0.2);
+      --c-wash: rgba(30, 27, 24, 0.045);
+      --c-accent-wash: rgba(158, 59, 51, 0.09);
+      --grain-opacity: 0.032;
+    }
+
+    [data-theme="lamp"] {
+      --c-paper: #1B1815;
+      --c-index: #24201B;
+      --c-ink: #E8E0D2;
+      --c-graphite: #9B9082;
+      --c-accent: #C76A5B;
+      --c-rule: rgba(232, 224, 210, 0.14);
+      --c-rule-strong: rgba(232, 224, 210, 0.32);
+      --c-margin-line: rgba(199, 106, 91, 0.38);
+      --c-ruled-line: rgba(155, 144, 130, 0.18);
+      --c-wash: rgba(232, 224, 210, 0.05);
+      --c-accent-wash: rgba(199, 106, 91, 0.12);
+      --grain-opacity: 0.04;
+    }
+
+    :root {
+      --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+      --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+      --font-hand: "Patrick Hand", "Bradley Hand", cursive;
+      --t-fast: 140ms ease-out;
+    }
+
+    /* ==========================================================================
+       2. RESET & BASE PAPER SURFACE
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--c-paper);
+      color: var(--c-ink);
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle CSS-only paper grain overlay */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: var(--grain-opacity);
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    button, input, textarea, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      background: none;
+      border: 1px solid transparent;
+      cursor: pointer;
+      padding: 0;
+      transition: background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible {
+      outline: 1.5px solid var(--c-accent);
+      outline-offset: 1px;
+    }
+
+    a {
+      color: var(--c-accent);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      border: 0;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+
+    svg.ico {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.45;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      vertical-align: -2px;
+    }
+
+    /* ==========================================================================
+       3. NOTEBOOK SHELL LAYOUT (ASYMMETRIC, LEFT-ALIGNED, INFORMATION-DENSE)
+       ========================================================================== */
+    .desk-shell {
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* --- Left Subject Index --- */
+    .index-rail {
+      background-color: var(--c-index);
+      border-right: 1px solid var(--c-rule-strong);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 0 20px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .brand-block {
+      padding: 0 18px 14px;
+      border-bottom: 1px solid var(--c-rule-strong);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      margin: 0;
+      line-height: 1.15;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--c-graphite);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .index-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 0;
+    }
+
+    .group-heading {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--c-graphite);
+      padding: 12px 18px 5px;
+      margin: 0;
+      border-bottom: 1px solid var(--c-rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .group-heading:first-child {
+      padding-top: 4px;
+    }
+
+    .subject-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .subject-row {
+      position: relative;
+      border-bottom: 1px solid var(--c-rule);
+      display: flex;
+      align-items: stretch;
+    }
+
+    .subject-row.is-active {
+      background-color: var(--c-paper);
+    }
+
+    .subject-row.is-active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background-color: var(--c-accent);
+    }
+
+    .subject-tab-btn {
+      flex: 1;
+      text-align: left;
+      padding: 9px 10px 9px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .subject-tab-btn:hover {
+      background-color: var(--c-wash);
+    }
+
+    .subject-row.is-active .subject-tab-btn:hover {
+      background-color: transparent;
+    }
+
+    .subject-tab-top {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .subject-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--c-graphite);
+      flex-shrink: 0;
+    }
+
+    .subject-name {
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--c-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .subject-row.is-active .subject-name {
+      font-weight: 600;
+    }
+
+    .subject-meta {
+      padding-left: 19px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--c-graphite);
+      display: flex;
+      gap: 8px;
+    }
+
+    .subject-row-actions {
+      display: flex;
+      align-items: center;
+      padding-right: 6px;
+      gap: 1px;
+      opacity: 0;
+      transition: opacity var(--t-fast);
+    }
+
+    .subject-row:hover .subject-row-actions,
+    .subject-row:focus-within .subject-row-actions,
+    .subject-row.is-active .subject-row-actions {
+      opacity: 1;
+    }
+
+    .icon-btn {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--c-graphite);
+      border-radius: 2px;
+    }
+
+    .icon-btn:hover {
+      color: var(--c-ink);
+      background-color: var(--c-wash);
+    }
+
+    .icon-btn.is-danger:hover {
+      color: var(--c-accent);
+      background-color: var(--c-accent-wash);
+    }
+
+    .index-footer {
+      padding: 12px 18px 0;
+      border-top: 1px solid var(--c-rule-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* --- Buttons & Inputs (Ink & Paper, Zero Gradients) --- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border: 1px solid var(--c-rule-strong);
+      border-radius: 2px;
+      font-size: 13px;
+      font-weight: 500;
+      background-color: transparent;
+      color: var(--c-ink);
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background-color: var(--c-wash);
+      border-color: var(--c-ink);
+    }
+
+    .btn-ink {
+      background-color: var(--c-ink);
+      color: var(--c-paper);
+      border-color: var(--c-ink);
+    }
+
+    .btn-ink:hover {
+      background-color: var(--c-ink);
+      opacity: 0.88;
+    }
+
+    .btn-accent {
+      border-color: var(--c-accent);
+      color: var(--c-accent);
+    }
+
+    .btn-accent:hover {
+      background-color: var(--c-accent-wash);
+      border-color: var(--c-accent);
+    }
+
+    .btn-sm {
+      padding: 3px 8px;
+      font-size: 12px;
+    }
+
+    .field {
+      width: 100%;
+      padding: 6px 9px;
+      background-color: var(--c-paper);
+      border: 1px solid var(--c-rule-strong);
+      border-radius: 2px;
+      color: var(--c-ink);
+      font-size: 13.5px;
+    }
+
+    .field::placeholder {
+      color: var(--c-graphite);
+      opacity: 0.8;
+    }
+
+    /* ==========================================================================
+       4. MAIN DESK AREA (TOP LEDGER + WORKSPACE)
+       ========================================================================== */
+    .desk-main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* --- Top Desk Strip --- */
+    .desk-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 18px;
+      padding: 11px 24px 10px 28px;
+      border-bottom: 1px solid var(--c-rule-strong);
+      background-color: var(--c-paper);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+    }
+
+    .active-subject-header {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .active-subject-title {
+      font-family: var(--font-serif);
+      font-size: 21px;
+      font-weight: 500;
+      margin: 0;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .active-subject-progress {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--c-graphite);
+      white-space: nowrap;
+    }
+
+    .topbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .study-ledger-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 10px;
+      border: 1px solid var(--c-rule);
+      font-size: 12px;
+      color: var(--c-graphite);
+    }
+
+    .study-ledger-pill strong {
+      color: var(--c-ink);
+      font-weight: 500;
+    }
+
+    /* --- Timer Bar --- */
+    .timer-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding: 8px 24px 8px 28px;
+      border-bottom: 1px solid var(--c-rule);
+      background-color: var(--c-index);
+    }
+
+    .timer-readout-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .timer-phase-tag {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      border: 1px solid var(--c-rule-strong);
+      color: var(--c-ink);
+    }
+
+    .timer-phase-tag.is-break {
+      border-color: var(--c-accent);
+      color: var(--c-accent);
+    }
+
+    .timer-clock {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      min-width: 68px;
+    }
+
+    .timer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timer-presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .preset-btn.is-selected {
+      border-color: var(--c-ink);
+      background-color: var(--c-paper);
+      font-weight: 600;
+    }
+
+    .custom-timer-pop {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--c-graphite);
+    }
+
+    .custom-timer-pop input {
+      width: 44px;
+      padding: 2px 4px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background-color: var(--c-paper);
+      border: 1px solid var(--c-rule-strong);
+      border-radius: 2px;
+    }
+
+    /* --- Resume Strip & Break Notice --- */
+    .notice-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 24px 7px 28px;
+      border-bottom: 1px solid var(--c-rule);
+      background-color: var(--c-accent-wash);
+      font-size: 13px;
+    }
+
+    .notice-strip.is-hidden {
+      display: none;
+    }
+
+    .notice-strip-text {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .notice-strip-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* --- Main Workspace Two-Column Spread (Player+Notes | Queue) --- */
+    .workspace-spread {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.95fr);
+      flex: 1;
+      align-items: start;
+    }
+
+    .stage-column {
+      padding: 18px 22px 32px 28px;
+      border-right: 1px solid var(--c-rule-strong);
+      min-width: 0;
+    }
+
+    .queue-column {
+      padding: 18px 22px 32px 20px;
+      min-width: 0;
+    }
+
+    /* ==========================================================================
+       5. FOCUSED PLAYER
+       ========================================================================== */
+    .now-playing-bar {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .now-playing-title {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 500;
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    .now-playing-meta {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--c-graphite);
+      white-space: nowrap;
+    }
+
+    .player-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background-color: #141210;
+      border: 1px solid var(--c-ink);
+      overflow: hidden;
+    }
+
+    #yt-player-mount,
+    .player-frame iframe {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border: 0;
+    }
+
+    .player-overlay {
+      position: absolute;
+      inset: 0;
+      background-color: var(--c-paper);
+      color: var(--c-ink);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 28px 32px;
+      gap: 12px;
+      z-index: 4;
+    }
+
+    .player-overlay.is-hidden {
+      display: none;
+    }
+
+    .player-overlay-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--c-accent);
+    }
+
+    .player-overlay h3 {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 500;
+      margin: 0;
+      max-width: 44ch;
+    }
+
+    .player-overlay p {
+      margin: 0;
+      color: var(--c-graphite);
+      max-width: 52ch;
+      font-size: 13.5px;
+    }
+
+    .player-overlay-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .player-subbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 14px;
+      padding: 9px 0 14px;
+      border-bottom: 1px solid var(--c-rule-strong);
+      font-size: 12.5px;
+    }
+
+    .player-subbar-left,
+    .player-subbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ==========================================================================
+       6. TIMESTAMPED NOTES — LINED PAPER WITH MARGIN RULE
+       ========================================================================== */
+    .notes-section {
+      margin-top: 18px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .section-head h2 {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 500;
+      margin: 0;
+    }
+
+    .section-head-note {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--c-graphite);
+    }
+
+    .note-composer {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .note-time-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 9px;
+      border: 1px solid var(--c-rule-strong);
+      background-color: var(--c-index);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--c-ink);
+      white-space: nowrap;
+    }
+
+    .note-time-badge:hover {
+      border-color: var(--c-ink);
+    }
+
+    .note-input-hand {
+      flex: 1;
+      font-family: var(--font-hand);
+      font-size: 17px;
+      line-height: 1.35;
+      padding: 6px 10px;
+      border: 1px solid var(--c-rule-strong);
+      border-radius: 2px;
+      background-color: var(--c-paper);
+      color: var(--c-ink);
+    }
+
+    /* Lined notebook paper sheet */
+    .lined-sheet {
+      position: relative;
+      border: 1px solid var(--c-rule-strong);
+      background-color: var(--c-paper);
+      /* Subtle horizontal ruled lines every 32px */
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 31px,
+        var(--c-ruled-line) 31px,
+        var(--c-ruled-line) 32px
+      );
+      min-height: 192px;
+    }
+
+    /* Vertical red margin rule */
+    .lined-sheet::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 68px;
+      width: 1px;
+      background-color: var(--c-margin-line);
+      pointer-events: none;
+    }
+
+    .notes-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .note-row {
+      display: grid;
+      grid-template-columns: 68px minmax(0, 1fr) auto;
+      align-items: baseline;
+      min-height: 32px;
+    }
+
+    .note-ts-btn {
+      padding: 5px 8px 4px 10px;
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--c-accent);
+      line-height: 22px;
+    }
+
+    .note-ts-btn:hover {
+      text-decoration: underline;
+    }
+
+    .note-body {
+      padding: 3px 10px 3px 12px;
+      font-family: var(--font-hand);
+      font-size: 17.5px;
+      line-height: 26px;
+      color: var(--c-ink);
+      word-break: break-word;
+    }
+
+    .note-row-actions {
+      display: flex;
+      align-items: center;
+      padding-right: 6px;
+      gap: 2px;
+      opacity: 0;
+      transition: opacity var(--t-fast);
+    }
+
+    .note-row:hover .note-row-actions,
+    .note-row:focus-within .note-row-actions {
+      opacity: 1;
+    }
+
+    .notes-empty {
+      padding: 14px 16px 14px 82px;
+      font-family: var(--font-hand);
+      font-size: 16.5px;
+      color: var(--c-graphite);
+      line-height: 32px;
+    }
+
+    /* ==========================================================================
+       7. SUBJECT QUEUE (RULED LIST BESIDE PLAYER)
+       ========================================================================== */
+    .add-link-box {
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--c-rule-strong);
+      margin-bottom: 14px;
+    }
+
+    .add-link-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--c-graphite);
+      margin-bottom: 6px;
+    }
+
+    .add-link-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .add-link-extra {
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .add-link-extra.is-hidden {
+      display: none;
+    }
+
+    .parse-hint {
+      font-size: 12px;
+      color: var(--c-graphite);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .parse-hint.is-error {
+      color: var(--c-accent);
+    }
+
+    .queue-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .queue-header h2 {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 500;
+      margin: 0;
+    }
+
+    .subject-progress-rule {
+      height: 3px;
+      background-color: var(--c-rule);
+      margin-bottom: 10px;
+      position: relative;
+    }
+
+    .subject-progress-fill {
+      height: 100%;
+      background-color: var(--c-accent);
+      transition: width var(--t-fast);
+    }
+
+    .queue-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--c-rule-strong);
+    }
+
+    .queue-item {
+      border-bottom: 1px solid var(--c-rule);
+      padding: 9px 4px;
+      display: grid;
+      grid-template-columns: 20px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: start;
+      transition: background-color var(--t-fast);
+    }
+
+    .queue-item:hover {
+      background-color: var(--c-wash);
+    }
+
+    .queue-item.is-playing {
+      background-color: var(--c-accent-wash);
+      padding-left: 7px;
+      border-left: 2.5px solid var(--c-accent);
+    }
+
+    .queue-item.is-watched .queue-title {
+      color: var(--c-graphite);
+      text-decoration: line-through;
+      text-decoration-thickness: 1px;
+    }
+
+    .watch-check {
+      margin-top: 2px;
+      width: 16px;
+      height: 16px;
+      border: 1px solid var(--c-rule-strong);
+      border-radius: 2px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--c-paper);
+      color: var(--c-paper);
+    }
+
+    .watch-check.is-checked {
+      background-color: var(--c-ink);
+      border-color: var(--c-ink);
+      color: var(--c-paper);
+    }
+
+    .queue-main {
+      min-width: 0;
+      text-align: left;
+    }
+
+    .queue-select-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+    }
+
+    .queue-title {
+      display: block;
+      font-size: 13.5px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--c-ink);
+      word-break: break-word;
+    }
+
+    .queue-meta {
+      margin-top: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--c-graphite);
+    }
+
+    .tag-inline {
+      font-family: var(--font-sans);
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0 4px;
+      border: 1px solid var(--c-rule-strong);
+      color: var(--c-graphite);
+    }
+
+    .tag-inline.is-sample {
+      border-color: var(--c-accent);
+      color: var(--c-accent);
+    }
+
+    .queue-actions {
+      display: flex;
+      align-items: center;
+      gap: 1px;
+    }
+
+    .queue-empty {
+      padding: 20px 12px;
+      border: 1px dashed var(--c-rule-strong);
+      color: var(--c-graphite);
+      font-size: 13.5px;
+    }
+
+    .queue-empty strong {
+      display: block;
+      color: var(--c-ink);
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    /* ==========================================================================
+       8. STUDY LOG LEDGER (BELOW QUEUE)
+       ========================================================================== */
+    .ledger-panel {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid var(--c-rule-strong);
+    }
+
+    .ledger-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      margin-top: 6px;
+    }
+
+    .ledger-table th,
+    .ledger-table td {
+      padding: 5px 4px;
+      border-bottom: 1px solid var(--c-rule);
+      text-align: left;
+    }
+
+    .ledger-table th {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--c-graphite);
+    }
+
+    .ledger-table td.mono {
+      text-align: right;
+    }
+
+    .ledger-table th.num {
+      text-align: right;
+    }
+
+    /* ==========================================================================
+       9. FOCUS MODE (DISTINCT, STRIPPED-DOWN: ONLY PLAYER + TIMER)
+       ========================================================================== */
+    body.is-focus-mode .index-rail,
+    body.is-focus-mode .desk-topbar,
+    body.is-focus-mode .queue-column,
+    body.is-focus-mode .notes-section,
+    body.is-focus-mode .player-subbar,
+    body.is-focus-mode #resume-strip {
+      display: none !important;
+    }
+
+    body.is-focus-mode .desk-shell {
+      grid-template-columns: 1fr;
+    }
+
+    body.is-focus-mode .timer-strip {
+      padding: 10px 28px;
+      background-color: var(--c-paper);
+      border-bottom: 1px solid var(--c-rule-strong);
+    }
+
+    body.is-focus-mode .workspace-spread {
+      grid-template-columns: 1fr;
+      justify-items: center;
+    }
+
+    body.is-focus-mode .stage-column {
+      width: 100%;
+      max-width: 1060px;
+      border-right: 0;
+      padding: 20px 28px 36px;
+    }
+
+    /* ==========================================================================
+       10. DIALOG / MODAL (PLAIN NOTEBOOK SHEET)
+       ========================================================================== */
+    dialog.desk-dialog {
+      background-color: var(--c-paper);
+      color: var(--c-ink);
+      border: 1px solid var(--c-ink);
+      border-radius: 2px;
+      padding: 20px 22px;
+      width: min(440px, calc(100vw - 32px));
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    }
+
+    dialog.desk-dialog::backdrop {
+      background: rgba(24, 21, 18, 0.45);
+    }
+
+    .dialog-title {
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 500;
+      margin: 0 0 12px;
+    }
+
+    .dialog-field-group {
+      margin-bottom: 12px;
+    }
+
+    .dialog-field-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--c-graphite);
+      margin-bottom: 4px;
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    /* ==========================================================================
+       11. RESPONSIVE (LAPTOP & PHONE)
+       ========================================================================== */
+    @media (max-width: 1080px) {
+      .workspace-spread {
+        grid-template-columns: 1fr;
+      }
+
+      .stage-column {
+        border-right: 0;
+        border-bottom: 1px solid var(--c-rule-strong);
+        padding: 16px 20px 24px;
+      }
+
+      .queue-column {
+        padding: 18px 20px 28px;
+      }
+    }
+
+    @media (max-width: 780px) {
+      .desk-shell {
+        grid-template-columns: 1fr;
+      }
+
+      .index-rail {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 272px;
+        z-index: 60;
+        transform: translateX(-100%);
+        transition: transform 170ms ease-out;
+      }
+
+      body.is-drawer-open .index-rail {
+        transform: translateX(0);
+      }
+
+      .drawer-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(24, 21, 18, 0.4);
+        z-index: 50;
+      }
+
+      body.is-drawer-open .drawer-backdrop {
+        display: block;
+      }
+
+      .mobile-menu-btn {
+        display: inline-flex;
+      }
+
+      .desk-topbar,
+      .timer-strip,
+      .notice-strip {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .stage-column,
+      .queue-column {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .lined-sheet::before {
+        left: 58px;
+      }
+
+      .note-row {
+        grid-template-columns: 58px minmax(0, 1fr) auto;
+      }
+
+      .notes-empty {
+        padding-left: 70px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="drawer-backdrop" id="drawer-backdrop" aria-hidden="true"></div>
+
+  <div class="desk-shell">
+    <!-- ==================== LEFT: SUBJECT INDEX ==================== -->
+    <aside class="index-rail" id="index-rail" aria-label="Subject index">
+      <div class="brand-block">
+        <div>
+          <h1 class="brand-title">Study Desk</h1>
+          <div class="brand-sub">Lecture Notebook</div>
+        </div>
+        <button type="button" class="icon-btn mobile-menu-btn" id="close-drawer-btn" aria-label="Close subject index">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+
+      <div class="index-scroll" id="subject-index-container"></div>
+
+      <div class="index-footer">
+        <button type="button" class="btn btn-sm" id="add-subject-btn">
+          <svg class="ico" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>
+          Add subject
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================== RIGHT: MAIN DESK ==================== -->
+    <div class="desk-main">
+      <!-- Top Bar -->
+      <header class="desk-topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn btn-sm mobile-menu-btn" id="open-drawer-btn" aria-label="Open subject index">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+            Subjects
+          </button>
+          <div class="active-subject-header">
+            <h2 class="active-subject-title" id="active-subject-title">Artificial Intelligence</h2>
+            <span class="active-subject-progress" id="active-subject-progress">0 / 0 watched</span>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <div class="study-ledger-pill" id="study-summary-pill" title="Logged study sessions">
+            <span>Today <strong class="mono" id="today-time-stat">0m</strong></span>
+            <span>Week <strong class="mono" id="week-time-stat">0m</strong></span>
+          </div>
+
+          <button type="button" class="btn btn-sm" id="theme-toggle-btn" title="Switch paper or lamp-lit theme">
+            <svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.4M8 13.1v1.4M1.5 8h1.4M13.1 8h1.4M3.4 3.4l1 1M11.6 11.6l1 1M12.6 3.4l-1 1M4.4 11.6l-1 1"/></svg>
+            <span id="theme-toggle-label">Lamp-lit</span>
+          </button>
+
+          <button type="button" class="btn btn-sm" id="export-btn" title="Export backup JSON">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M8 2.5v7.5M5 7l3 3 3-3M3 12.5h10"/></svg>
+            Export
+          </button>
+
+          <button type="button" class="btn btn-sm" id="import-btn" title="Import backup JSON">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M8 10V2.5M5 5.5L8 2.5l3 3M3 12.5h10"/></svg>
+            Import
+          </button>
+          <input type="file" id="import-file-input" accept="application/json,.json" class="sr-only">
+        </div>
+      </header>
+
+      <!-- Study Timer Strip (Remains visible in Focus Mode) -->
+      <section class="timer-strip" aria-label="Study timer">
+        <div class="timer-readout-group">
+          <span class="timer-phase-tag" id="timer-phase-tag">Study</span>
+          <span class="timer-clock" id="timer-clock">25:00</span>
+
+          <div class="timer-controls">
+            <button type="button" class="btn btn-sm btn-ink" id="timer-start-btn">Start</button>
+            <button type="button" class="btn btn-sm" id="timer-reset-btn">Reset</button>
+            <button type="button" class="btn btn-sm" id="timer-log-btn" title="Log elapsed study minutes to current subject">Log now</button>
+          </div>
+        </div>
+
+        <div class="timer-presets">
+          <button type="button" class="btn btn-sm preset-btn is-selected" data-work="25" data-break="5">25 / 5</button>
+          <button type="button" class="btn btn-sm preset-btn" data-work="50" data-break="10">50 / 10</button>
+          <div class="custom-timer-pop">
+            <label for="custom-work-min">Custom</label>
+            <input type="number" id="custom-work-min" min="1" max="180" value="40" aria-label="Custom study minutes">
+            <span>/</span>
+            <input type="number" id="custom-break-min" min="1" max="60" value="8" aria-label="Custom break minutes">
+            <button type="button" class="btn btn-sm" id="apply-custom-timer-btn">Set</button>
+          </div>
+
+          <button type="button" class="btn btn-sm" id="sound-toggle-btn" title="Toggle gentle bell on timer end">
+            Bell: On
+          </button>
+
+          <button type="button" class="btn btn-sm btn-accent" id="focus-mode-btn">
+            <svg class="ico" viewBox="0 0 16 16"><path d="M2.5 5.5V2.5h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3"/></svg>
+            <span id="focus-mode-label">Focus Mode</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Break / Session Notice Strip -->
+      <div class="notice-strip is-hidden" id="break-notice-strip" role="status" aria-live="polite">
+        <div class="notice-strip-text" id="break-notice-text"></div>
+        <div class="notice-strip-actions" id="break-notice-actions"></div>
+      </div>
+
+      <!-- Resume Last Lecture Strip -->
+      <div class="notice-strip is-hidden" id="resume-strip">
+        <div class="notice-strip-text">
+          <svg class="ico" viewBox="0 0 16 16"><polygon points="4.5,3 12.5,8 4.5,13"/></svg>
+          <span id="resume-text"></span>
+        </div>
+        <div class="notice-strip-actions">
+          <button type="button" class="btn btn-sm btn-ink" id="resume-go-btn">Resume</button>
+          <button type="button" class="btn btn-sm" id="resume-dismiss-btn">Dismiss</button>
+        </div>
+      </div>
+
+      <!-- Main Workspace Spread: Player + Lined Notes | Subject Queue -->
+      <main class="workspace-spread">
+        <!-- Left/Center: Player & Timestamped Notes -->
+        <section class="stage-column" aria-label="Lecture player and notes">
+          <div class="now-playing-bar">
+            <h3 class="now-playing-title" id="now-playing-title">Select a lecture from the queue</h3>
+            <span class="now-playing-meta" id="now-playing-meta"></span>
+          </div>
+
+          <div class="player-frame" id="player-frame">
+            <div id="yt-player-mount"></div>
+
+            <!-- Empty / End / Error Overlay (No related-video wall) -->
+            <div class="player-overlay" id="player-overlay">
+              <span class="player-overlay-kicker" id="overlay-kicker">Ready</span>
+              <h3 id="overlay-title">Add playlist, channel or video</h3>
+              <p id="overlay-desc">Select an item from your subject queue on the right, or paste a YouTube link to begin studying without recommendations.</p>
+              <div class="player-overlay-actions" id="overlay-actions"></div>
+            </div>
+          </div>
+
+          <!-- Controls directly beneath player -->
+          <div class="player-subbar">
+            <div class="player-subbar-left">
+              <button type="button" class="btn btn-sm" id="toggle-watched-btn" disabled>Mark watched</button>
+              <button type="button" class="btn btn-sm" id="prev-queue-btn" disabled>Previous</button>
+              <button type="button" class="btn btn-sm" id="next-queue-btn" disabled>Next in queue</button>
+              <span class="mono" id="player-time-readout" style="color: var(--c-graphite);">0:00 / 0:00</span>
+            </div>
+            <div class="player-subbar-right">
+              <button type="button" class="btn btn-sm is-hidden" id="playlist-prev-track-btn">Prev playlist item</button>
+              <button type="button" class="btn btn-sm is-hidden" id="playlist-next-track-btn">Next playlist item</button>
+            </div>
+          </div>
+
+          <!-- Timestamped Notes on Lined Paper -->
+          <section class="notes-section" aria-label="Timestamped notes">
+            <div class="section-head">
+              <h2>Lecture Notes</h2>
+              <span class="section-head-note" id="notes-scope-label">No lecture loaded</span>
+            </div>
+
+            <form class="note-composer" id="note-form">
+              <button type="button" class="note-time-badge" id="note-sync-time-btn" title="Sync timestamp to current playback position">
+                <svg class="ico" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.2"/></svg>
+                <span id="note-captured-time">0:00</span>
+              </button>
+              <input
+                type="text"
+                class="note-input-hand"
+                id="note-input"
+                placeholder="Write a note while watching (Enter to pin at timestamp)..."
+                autocomplete="off"
+                disabled
+              >
+              <button type="submit" class="btn btn-ink" id="note-submit-btn" disabled>Pin note</button>
+            </form>
+
+            <div class="lined-sheet">
+              <ul class="notes-list" id="notes-list"></ul>
+              <div class="notes-empty" id="notes-empty">
+                Load a lecture to take timestamped notes. Click any timestamp in the margin to jump straight to that moment.
+              </div>
+            </div>
+          </section>
+        </section>
+
+        <!-- Right: Subject Queue & Study Ledger -->
+        <aside class="queue-column" aria-label="Subject queue">
+          <form class="add-link-box" id="add-link-form">
+            <label class="add-link-label" for="link-url-input">Add playlist, channel or video</label>
+            <div class="add-link-row">
+              <input
+                type="text"
+                class="field"
+                id="link-url-input"
+                placeholder="Paste YouTube URL or video/playlist ID..."
+                autocomplete="off"
+              >
+              <button type="submit" class="btn btn-ink" id="add-link-submit-btn">Add</button>
+            </div>
+
+            <div class="add-link-extra is-hidden" id="add-link-extra">
+              <input
+                type="text"
+                class="field"
+                id="link-title-input"
+                placeholder="Optional label (auto-fills from YouTube when played)"
+                autocomplete="off"
+              >
+              <div class="parse-hint" id="parse-hint"></div>
+            </div>
+          </form>
+
+          <div class="queue-header">
+            <h2>Subject Queue</h2>
+            <span class="mono" id="queue-count-label" style="font-size: 11.5px; color: var(--c-graphite);">0 items</span>
+          </div>
+
+          <div class="subject-progress-rule" aria-hidden="true">
+            <div class="subject-progress-fill" id="subject-progress-fill" style="width: 0%;"></div>
+          </div>
+
+          <ul class="queue-list" id="queue-list"></ul>
+
+          <div class="queue-empty is-hidden" id="queue-empty">
+            <strong>Add playlist, channel or video</strong>
+            This subject is empty. Paste a YouTube lecture, playlist, or channel link above to build your study queue.
+          </div>
+
+          <!-- Per-Subject Study Time Ledger -->
+          <section class="ledger-panel" aria-label="Study time ledger">
+            <div class="section-head">
+              <h2>Study Log</h2>
+              <span class="section-head-note" id="ledger-total-note">0m total</span>
+            </div>
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th class="num">Today</th>
+                  <th class="num">Week</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-tbody"></tbody>
+            </table>
+          </section>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+  <!-- Reusable Dialog for Subject Add / Rename -->
+  <dialog class="desk-dialog" id="subject-dialog">
+    <form method="dialog" id="subject-dialog-form">
+      <h3 class="dialog-title" id="subject-dialog-title">Add subject</h3>
+      <div class="dialog-field-group">
+        <label for="subject-name-input">Subject name</label>
+        <input type="text" class="field" id="subject-name-input" required maxlength="80" placeholder="e.g., Operating Systems">
+      </div>
+      <div class="dialog-field-group" id="subject-group-field">
+        <label for="subject-group-select">Group heading</label>
+        <select class="field" id="subject-group-select">
+          <option value="AKTU 7th Semester">AKTU 7th Semester</option>
+          <option value="Additional Courses">Additional Courses</option>
+          <option value="__custom__">New group heading...</option>
+        </select>
+      </div>
+      <div class="dialog-field-group is-hidden" id="subject-custom-group-field">
+        <label for="subject-custom-group-input">New group heading</label>
+        <input type="text" class="field" id="subject-custom-group-input" maxlength="60" placeholder="e.g., Gate Prep">
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="subject-dialog-cancel">Cancel</button>
+        <button type="submit" class="btn btn-ink" id="subject-dialog-save">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         SECTION 1: STATE & PHASE 2 EXTENSION HOOKS
+         ======================================================================== */
+      const STORAGE_KEY = "studyDesk.v1";
+      const SCHEMA_VERSION = 1;
+
+      /**
+       * Creates the initial preloaded notebook state.
+       * Preloaded subjects under two headings:
+       *   AKTU 7th Semester: Artificial Intelligence, Cloud Computing, Project Management
+       *   Additional Courses: Linux Fundamentals (Red Hat), Python (HCL GUVI),
+       *                       Data Analytics (AI for India, AKTU), Basics of AI (TCS)
+       * First subject includes one clearly marked, one-click-deletable sample video.
+       */
+      function createDefaultState() {
+        const subjects = [
+          {
+            id: "subj-ai",
+            group: "AKTU 7th Semester",
+            name: "Artificial Intelligence",
+            // Phase 2 hook: examDate: null
+            items: [
+              {
+                id: "item-sample-ai",
+                type: "video",
+                videoId: "aircAruvnKk",
+                playlistId: null,
+                channelId: null,
+                title: "Neural Networks, Ch. 1 — 3Blue1Brown",
+                url: "https://www.youtube.com/watch?v=aircAruvnKk",
+                watched: false,
+                isSample: true,
+                addedAt: Date.now(),
+                lastPlaylistIndex: 0
+              }
+            ]
+          },
+          {
+            id: "subj-cloud",
+            group: "AKTU 7th Semester",
+            name: "Cloud Computing",
+            items: []
+          },
+          {
+            id: "subj-pm",
+            group: "AKTU 7th Semester",
+            name: "Project Management",
+            items: []
+          },
+          {
+            id: "subj-linux",
+            group: "Additional Courses",
+            name: "Linux Fundamentals (Red Hat)",
+            items: []
+          },
+          {
+            id: "subj-python",
+            group: "Additional Courses",
+            name: "Python (HCL GUVI)",
+            items: []
+          },
+          {
+            id: "subj-data",
+            group: "Additional Courses",
+            name: "Data Analytics (AI for India, AKTU)",
+            items: []
+          },
+          {
+            id: "subj-tcs-ai",
+            group: "Additional Courses",
+            name: "Basics of AI (TCS)",
+            items: []
+          }
+        ];
+
+        return {
+          version: SCHEMA_VERSION,
+          theme: "paper", // "paper" | "lamp"
+          activeSubjectId: "subj-ai",
+          activeItemId: null,
+          lastPlayed: null, // { subjectId, itemId, videoId, title, position, updatedAt }
+          subjects: subjects,
+          positions: {}, // { [videoId]: seconds }
+          notes: {}, // { [noteKey]: Array<{ id, time, text, videoId, createdAt }> }
+          sessions: [], // Array<{ id, subjectId, minutes, completedAt, kind }>
+          timerPrefs: {
+            workMinutes: 25,
+            breakMinutes: 5,
+            soundEnabled: true
+          },
+          // Phase 2 reserved hooks (inert in Phase 1, preserved in export/import)
+          phase2: {
+            dailyGoalMinutes: 120,
+            playbackSpeed: 1,
+            todaysPlan: [],
+            examCountdowns: {},
+            shortcutsEnabled: false
+          }
+        };
+      }
+
+      let state = createDefaultState();
+
+      // Ephemeral runtime state (not persisted directly)
+      const runtime = {
+        ytReady: false,
+        ytPlayer: null,
+        ytLoadFailed: false,
+        currentVideoId: null,
+        currentTrackTitle: "",
+        isPlaylistLoaded: false,
+        pendingLoadItem: null,
+        pendingSeekSeconds: null,
+        pendingAutoplay: false,
+        positionSaveInterval: null,
+        timeReadoutInterval: null,
+        lockedNoteTime: null,
+        resumeDismissed: false,
+        bothModeChoice: "playlist", // when pasted URL has both v= and list=
+        timer: {
+          phase: "work", // "work" | "break"
+          running: false,
+          remainingSeconds: 25 * 60,
+          totalPhaseSeconds: 25 * 60,
+          intervalId: null,
+          startedAtMs: null,
+          elapsedWorkSecondsThisRun: 0
+        }
+      };
+
+      /* ========================================================================
+         SECTION 2: STORAGE (localStorage + JSON EXPORT / IMPORT)
+         ======================================================================== */
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn("Could not persist Study Desk state:", err);
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.subjects)) {
+            return;
+          }
+          state = migrateState(parsed);
+        } catch (err) {
+          console.warn("Could not read saved state, using defaults:", err);
+        }
+      }
+
+      function migrateState(parsed) {
+        const base = createDefaultState();
+        return {
+          version: SCHEMA_VERSION,
+          theme: parsed.theme === "lamp" ? "lamp" : "paper",
+          activeSubjectId: typeof parsed.activeSubjectId === "string"
+            ? parsed.activeSubjectId
+            : (parsed.subjects[0] ? parsed.subjects[0].id : null),
+          activeItemId: typeof parsed.activeItemId === "string" ? parsed.activeItemId : null,
+          lastPlayed: parsed.lastPlayed && typeof parsed.lastPlayed === "object" ? parsed.lastPlayed : null,
+          subjects: parsed.subjects.map(normalizeSubject),
+          positions: parsed.positions && typeof parsed.positions === "object" ? parsed.positions : {},
+          notes: parsed.notes && typeof parsed.notes === "object" ? parsed.notes : {},
+          sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
+          timerPrefs: {
+            workMinutes: clampInt(parsed.timerPrefs?.workMinutes, 1, 180, 25),
+            breakMinutes: clampInt(parsed.timerPrefs?.breakMinutes, 1, 60, 5),
+            soundEnabled: parsed.timerPrefs?.soundEnabled !== false
+          },
+          phase2: Object.assign({}, base.phase2, parsed.phase2 || {})
+        };
+      }
+
+      function normalizeSubject(subj) {
+        return {
+          id: String(subj.id || uid("subj")),
+          group: String(subj.group || "Additional Courses"),
+          name: String(subj.name || "Untitled Subject"),
+          items: Array.isArray(subj.items) ? subj.items.map(normalizeItem) : []
+        };
+      }
+
+      function normalizeItem(item) {
+        return {
+          id: String(item.id || uid("item")),
+          type: ["video", "playlist", "channel"].includes(item.type) ? item.type : "video",
+          videoId: item.videoId || null,
+          playlistId: item.playlistId || null,
+          channelId: item.channelId || null,
+          title: String(item.title || "Untitled"),
+          url: String(item.url || ""),
+          watched: Boolean(item.watched),
+          isSample: Boolean(item.isSample),
+          addedAt: Number(item.addedAt) || Date.now(),
+          lastPlaylistIndex: Number(item.lastPlaylistIndex) || 0,
+          startSeconds: Number(item.startSeconds) || 0
+        };
+      }
+
+      function exportBackupJson() {
+        const payload = JSON.stringify(state, null, 2);
+        const blob = new Blob([payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "study-desk-backup-" + dateTag + ".json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function importBackupJson(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          try {
+            const parsed = JSON.parse(String(reader.result || ""));
+            if (!parsed || !Array.isArray(parsed.subjects)) {
+              alert("Invalid backup file: missing subjects list.");
+              return;
+            }
+            const ok = confirm(
+              "Replace current Study Desk library, notes, and study logs with this backup (" +
+              parsed.subjects.length + " subjects)?"
+            );
+            if (!ok) return;
+            state = migrateState(parsed);
+            ensureActiveSubjectValid();
+            saveState();
+            applyTheme(state.theme);
+            resetTimerToCurrentPhase();
+            renderAll();
+            showNotice("Backup imported (" + state.subjects.length + " subjects).", []);
+          } catch (err) {
+            alert("Could not parse JSON backup file.");
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /* ========================================================================
+         SECTION 3: YOUTUBE URL / ID PARSER & SUBJECT HELPERS
+         ======================================================================== */
+      /**
+       * Parses YouTube URLs or raw IDs into structured descriptors.
+       * Supports:
+       *  - watch?v=, youtu.be/, shorts/, live/, embed/
+       *  - playlist?list=, watch?v=...&list=...
+       *  - /channel/UC..., /@handle, /c/name, /user/name
+       *  - Raw 11-char video ID or playlist ID (PL..., UU..., OLAK...)
+       */
+      function parseYouTubeInput(rawInput) {
+        const input = String(rawInput || "").trim();
+        if (!input) return { ok: false, reason: "Paste a YouTube video, playlist, or channel link." };
+
+        // Bare 11-character video ID
+        if (/^[a-zA-Z0-9_-]{11}$/.test(input)) {
+          return {
+            ok: true,
+            kind: "video",
+            videoId: input,
+            playlistId: null,
+            channelId: null,
+            startSeconds: 0,
+            url: "https://www.youtube.com/watch?v=" + input,
+            defaultTitle: "Video (" + input + ")"
+          };
+        }
+
+        // Bare playlist ID
+        if (/^(PL|UU|FL|OLAK5uy_)[a-zA-Z0-9_-]{10,}$/.test(input)) {
+          return {
+            ok: true,
+            kind: "playlist",
+            videoId: null,
+            playlistId: input,
+            channelId: null,
+            startSeconds: 0,
+            url: "https://www.youtube.com/playlist?list=" + input,
+            defaultTitle: "Playlist (" + input.slice(0, 12) + "...)"
+          };
+        }
+
+        let normalized = input;
+        if (!/^https?:\/\//i.test(normalized)) {
+          normalized = "https://" + normalized;
+        }
+
+        let url;
+        try {
+          url = new URL(normalized);
+        } catch (_) {
+          return { ok: false, reason: "That does not look like a valid URL or YouTube ID." };
+        }
+
+        const host = url.hostname.replace(/^www\./i, "").toLowerCase();
+        const isYouTubeHost =
+          host === "youtube.com" ||
+          host === "m.youtube.com" ||
+          host === "music.youtube.com" ||
+          host === "youtu.be" ||
+          host === "youtube-nocookie.com";
+
+        if (!isYouTubeHost) {
+          return { ok: false, reason: "Only YouTube links or IDs are supported." };
+        }
+
+        const pathParts = url.pathname.split("/").filter(Boolean);
+        const startSeconds = parseTimestampParam(url.searchParams.get("t") || url.searchParams.get("start"));
+        const listParam = url.searchParams.get("list");
+        let videoId = null;
+
+        if (host === "youtu.be" && pathParts[0]) {
+          videoId = cleanVideoId(pathParts[0]);
+        } else if (url.searchParams.get("v")) {
+          videoId = cleanVideoId(url.searchParams.get("v"));
+        } else if (["shorts", "live", "embed", "v"].includes(pathParts[0]) && pathParts[1]) {
+          videoId = cleanVideoId(pathParts[1]);
+        }
+
+        // Check channel formats
+        if (!videoId && !listParam) {
+          // /channel/UC...
+          if (pathParts[0] === "channel" && pathParts[1]) {
+            const chId = pathParts[1];
+            const uploadsPlaylist = chId.startsWith("UC") && chId.length >= 20
+              ? "UU" + chId.slice(2)
+              : null;
+            return {
+              ok: true,
+              kind: "channel",
+              videoId: null,
+              playlistId: uploadsPlaylist,
+              channelId: chId,
+              startSeconds: 0,
+              url: url.toString(),
+              defaultTitle: "Channel (" + chId + ")"
+            };
+          }
+          // /@handle, /c/Name, /user/Name
+          if (
+            (pathParts[0] && pathParts[0].startsWith("@")) ||
+            (["c", "user"].includes(pathParts[0]) && pathParts[1])
+          ) {
+            const label = pathParts[0].startsWith("@") ? pathParts[0] : pathParts[1];
+            return {
+              ok: true,
+              kind: "channel",
+              videoId: null,
+              playlistId: null,
+              channelId: label,
+              startSeconds: 0,
+              url: url.toString(),
+              defaultTitle: "Channel: " + label
+            };
+          }
+        }
+
+        // URL contains both a video and a playlist
+        if (videoId && listParam && /^[a-zA-Z0-9_-]{10,}$/.test(listParam)) {
+          return {
+            ok: true,
+            kind: "both",
+            videoId: videoId,
+            playlistId: listParam,
+            channelId: null,
+            startSeconds: startSeconds,
+            url: url.toString(),
+            defaultTitle: "Playlist lecture (" + videoId + ")"
+          };
+        }
+
+        // Playlist only
+        if (listParam && /^[a-zA-Z0-9_-]{10,}$/.test(listParam)) {
+          return {
+            ok: true,
+            kind: "playlist",
+            videoId: null,
+            playlistId: listParam,
+            channelId: null,
+            startSeconds: 0,
+            url: url.toString(),
+            defaultTitle: "Playlist (" + listParam.slice(0, 12) + "...)"
+          };
+        }
+
+        // Single video
+        if (videoId) {
+          return {
+            ok: true,
+            kind: "video",
+            videoId: videoId,
+            playlistId: null,
+            channelId: null,
+            startSeconds: startSeconds,
+            url: url.toString(),
+            defaultTitle: "Video (" + videoId + ")"
+          };
+        }
+
+        return { ok: false, reason: "Could not find a video, playlist, or channel in that URL." };
+      }
+
+      function cleanVideoId(candidate) {
+        const trimmed = String(candidate || "").trim();
+        return /^[a-zA-Z0-9_-]{11}$/.test(trimmed) ? trimmed : null;
+      }
+
+      function parseTimestampParam(raw) {
+        if (!raw) return 0;
+        if (/^\d+$/.test(raw)) return parseInt(raw, 10);
+        let total = 0;
+        const h = raw.match(/(\d+)h/);
+        const m = raw.match(/(\d+)m/);
+        const s = raw.match(/(\d+)s/);
+        if (h) total += parseInt(h[1], 10) * 3600;
+        if (m) total += parseInt(m[1], 10) * 60;
+        if (s) total += parseInt(s[1], 10);
+        return total;
+      }
+
+      function getActiveSubject() {
+        return state.subjects.find(s => s.id === state.activeSubjectId) || state.subjects[0] || null;
+      }
+
+      function getActiveItem() {
+        const subj = getActiveSubject();
+        if (!subj) return null;
+        return subj.items.find(i => i.id === state.activeItemId) || null;
+      }
+
+      function ensureActiveSubjectValid() {
+        if (!state.subjects.some(s => s.id === state.activeSubjectId)) {
+          state.activeSubjectId = state.subjects[0] ? state.subjects[0].id : null;
+        }
+      }
+
+      /* ========================================================================
+         SECTION 4: OFFICIAL YOUTUBE IFRAME PLAYER API
+         ======================================================================== */
+      function initYouTubeIframeAPI() {
+        // Load official IFrame API asynchronously without any scraping or ad bypass
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        tag.onerror = function () {
+          runtime.ytLoadFailed = true;
+          showOverlay(
+            "Offline or blocked",
+            "YouTube IFrame API could not load",
+            "Check your internet connection or browser content settings, then reload the page.",
+            []
+          );
+        };
+        document.head.appendChild(tag);
+
+        // Guard in case script fails silently
+        setTimeout(function () {
+          if (!runtime.ytReady && !runtime.ytLoadFailed && !window.YT) {
+            runtime.ytLoadFailed = true;
+            if (!getActiveItem()) return;
+            showOverlay(
+              "Connection check",
+              "YouTube player is taking too long to respond",
+              "Ensure you have an active internet connection so the official YouTube player can load.",
+              []
+            );
+          }
+        }, 9000);
+      }
+
+      window.onYouTubeIframeAPIReady = function () {
+        runtime.ytReady = true;
+        const playerVars = {
+          rel: 0,           // Restrict end/pause recommendations
+          modestbranding: 1,
+          iv_load_policy: 3, // Hide video annotations
+          playsinline: 1,
+          enablejsapi: 1
+        };
+        // Only supply origin on http/https; passing 'null' on file:// triggers Error 153
+        if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+          playerVars.origin = window.location.origin;
+        }
+
+        runtime.ytPlayer = new YT.Player("yt-player-mount", {
+          width: "100%",
+          height: "100%",
+          playerVars: playerVars,
+          events: {
+            onReady: handlePlayerReady,
+            onStateChange: handlePlayerStateChange,
+            onError: handlePlayerError
+          }
+        });
+
+        try {
+          const iframe = runtime.ytPlayer.getIframe && runtime.ytPlayer.getIframe();
+          if (iframe) {
+            iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+          }
+        } catch (_) {}
+      };
+
+      function handlePlayerReady(event) {
+        try {
+          const iframe = event && event.target && event.target.getIframe && event.target.getIframe();
+          if (iframe) {
+            iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+          }
+        } catch (_) {}
+        if (runtime.pendingLoadItem) {
+          const item = runtime.pendingLoadItem;
+          const autoplay = runtime.pendingAutoplay;
+          runtime.pendingLoadItem = null;
+          loadItemIntoPlayer(item, autoplay);
+        }
+      }
+
+      function handlePlayerStateChange(event) {
+        const player = runtime.ytPlayer;
+        if (!player || typeof YT === "undefined") return;
+        const item = getActiveItem();
+        if (!item) return;
+
+        if (event.data === YT.PlayerState.PLAYING) {
+          hideOverlay();
+          syncMetadataFromPlayer(item);
+          startPositionTracking();
+        } else if (event.data === YT.PlayerState.PAUSED) {
+          saveCurrentPlaybackPosition();
+          stopPositionTracking();
+        } else if (event.data === YT.PlayerState.ENDED) {
+          stopPositionTracking();
+          // Record finished position at 0 so a replay starts fresh
+          const vId = getCurrentEffectiveVideoId(item);
+          if (vId) {
+            state.positions[vId] = 0;
+            saveState();
+          }
+          // For single videos (or end of playlist), show our clean end card — NEVER autoplay YouTube recs
+          if (item.type === "video") {
+            showEndedOverlay(item);
+          } else {
+            // If it's a playlist, check if we are at the last item
+            try {
+              const list = player.getPlaylist();
+              const idx = player.getPlaylistIndex();
+              if (!list || idx >= list.length - 1) {
+                showEndedOverlay(item);
+              }
+            } catch (_) {
+              showEndedOverlay(item);
+            }
+          }
+        }
+      }
+
+      function handlePlayerError(event) {
+        stopPositionTracking();
+        const code = event.data;
+        const item = getActiveItem();
+        let title = "This video cannot be played here";
+        let detail = "YouTube returned playback error code " + code + ".";
+
+        if (code === 100) {
+          title = "Video unavailable";
+          detail = "This video was deleted, set to private, or the link ID does not exist.";
+        } else if (code === 101 || code === 150) {
+          title = "Embedding disabled by uploader";
+          detail = "The channel owner restricted this video from playing outside YouTube.";
+        } else if (code === 153) {
+          title = "Player configuration restricted";
+          detail = "YouTube blocked embedded playback from this origin (code 153). You can skip this item or open it directly on YouTube.";
+        } else if (code === 2 || code === 5) {
+          title = "Invalid or unplayable video";
+          detail = "The video ID could not be loaded by the YouTube HTML5 player.";
+        }
+
+        const actions = [];
+        const nextItem = findAdjacentItem(1);
+        if (nextItem) {
+          actions.push({
+            label: "Skip to next",
+            primary: true,
+            onClick: function () {
+              selectAndLoadItem(nextItem.id, true);
+            }
+          });
+        }
+        if (item && item.url) {
+          actions.push({
+            label: "Open on YouTube",
+            primary: false,
+            href: item.url
+          });
+        }
+        if (item && !item.watched) {
+          actions.push({
+            label: "Mark watched & stay",
+            primary: false,
+            onClick: function () {
+              toggleItemWatched(item.id, true);
+            }
+          });
+        }
+
+        showOverlay("Playback blocked (" + code + ")", title, detail, actions);
+      }
+
+      function syncMetadataFromPlayer(item) {
+        try {
+          const data = runtime.ytPlayer.getVideoData();
+          if (data && data.video_id) {
+            runtime.currentVideoId = data.video_id;
+          }
+          runtime.currentTrackTitle = (data && data.title) ? data.title : "";
+          if (item.type === "playlist" || (item.type === "channel" && item.playlistId)) {
+            const idx = runtime.ytPlayer.getPlaylistIndex();
+            if (typeof idx === "number" && idx >= 0) {
+              item.lastPlaylistIndex = idx;
+            }
+          }
+          // Auto-fill placeholder title with real YouTube title on first play
+          if (
+            data &&
+            data.title &&
+            item.type === "video" &&
+            (item.title.startsWith("Video (") || item.title.startsWith("Playlist lecture ("))
+          ) {
+            item.title = data.title;
+            renderQueue();
+          }
+          renderNowPlayingBar();
+          saveState();
+          renderNotes();
+        } catch (_) {
+          // Ignore transient player API read errors
+        }
+      }
+
+      function loadItemIntoPlayer(item, autoplay) {
+        if (!item) return;
+
+        // Handle channel bookmarks that don't have a UC->UU uploads playlist
+        if (item.type === "channel" && !item.playlistId) {
+          stopPositionTracking();
+          runtime.currentVideoId = null;
+          showOverlay(
+            "Channel bookmark",
+            item.title,
+            "Channel handle links (@name) do not expose a playlist ID without scraping. Open the channel on YouTube to copy a lecture or playlist URL, or paste a /channel/UC... URL to stream uploads directly here.",
+            [{ label: "Open channel on YouTube", primary: true, href: item.url }]
+          );
+          renderNowPlayingBar();
+          renderNotes();
+          return;
+        }
+
+        if (!runtime.ytReady || !runtime.ytPlayer || typeof runtime.ytPlayer.loadVideoById !== "function") {
+          runtime.pendingLoadItem = item;
+          runtime.pendingAutoplay = Boolean(autoplay);
+          hideOverlay();
+          return;
+        }
+
+        hideOverlay();
+        stopPositionTracking();
+
+        const isPlaylist = item.type === "playlist" || (item.type === "channel" && Boolean(item.playlistId));
+        runtime.isPlaylistLoaded = isPlaylist;
+        runtime.currentTrackTitle = "";
+
+        if (isPlaylist) {
+          runtime.currentVideoId = null;
+          const idx = item.lastPlaylistIndex || 0;
+          const req = { listType: "playlist", list: item.playlistId, index: idx };
+          if (autoplay) {
+            runtime.ytPlayer.loadPlaylist(req);
+          } else {
+            runtime.ytPlayer.cuePlaylist(req);
+          }
+        } else {
+          runtime.currentVideoId = item.videoId;
+          const savedPos = state.positions[item.videoId];
+          const startAt = savedPos && savedPos > 5 ? savedPos : (item.startSeconds || 0);
+          const req = { videoId: item.videoId, startSeconds: startAt };
+          if (autoplay) {
+            runtime.ytPlayer.loadVideoById(req);
+          } else {
+            runtime.ytPlayer.cueVideoById(req);
+          }
+        }
+
+        renderNowPlayingBar();
+        renderNotes();
+        updatePlayerSubbar();
+      }
+
+      function showEndedOverlay(item) {
+        const nextItem = findAdjacentItem(1);
+        const actions = [];
+        if (!item.watched) {
+          actions.push({
+            label: "Mark watched",
+            primary: true,
+            onClick: function () {
+              toggleItemWatched(item.id, true);
+              if (nextItem) {
+                selectAndLoadItem(nextItem.id, true);
+              } else {
+                showEndedOverlay(item);
+              }
+            }
+          });
+        }
+        if (nextItem) {
+          actions.push({
+            label: "Next: " + truncateText(nextItem.title, 34),
+            primary: Boolean(item.watched),
+            onClick: function () {
+              selectAndLoadItem(nextItem.id, true);
+            }
+          });
+        }
+        actions.push({
+          label: "Replay",
+          primary: false,
+          onClick: function () {
+            hideOverlay();
+            if (runtime.ytPlayer) {
+              runtime.ytPlayer.seekTo(0, true);
+              runtime.ytPlayer.playVideo();
+            }
+          }
+        });
+
+        showOverlay(
+          "Lecture ended",
+          item.title,
+          "Autoplay-next is off so your session stays intentional.",
+          actions
+        );
+      }
+
+      function showOverlay(kicker, title, desc, actions) {
+        const overlay = document.getElementById("player-overlay");
+        document.getElementById("overlay-kicker").textContent = kicker;
+        document.getElementById("overlay-title").textContent = title;
+        document.getElementById("overlay-desc").textContent = desc;
+
+        const actionsEl = document.getElementById("overlay-actions");
+        actionsEl.innerHTML = "";
+        (actions || []).forEach(function (act) {
+          if (act.href) {
+            const link = document.createElement("a");
+            link.href = act.href;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.className = "btn " + (act.primary ? "btn-ink" : "");
+            link.textContent = act.label;
+            actionsEl.appendChild(link);
+          } else {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn " + (act.primary ? "btn-ink" : "");
+            btn.textContent = act.label;
+            btn.addEventListener("click", act.onClick);
+            actionsEl.appendChild(btn);
+          }
+        });
+
+        overlay.classList.remove("is-hidden");
+      }
+
+      function hideOverlay() {
+        document.getElementById("player-overlay").classList.add("is-hidden");
+      }
+
+      function getCurrentEffectiveVideoId(item) {
+        if (!item) return null;
+        if (runtime.currentVideoId) return runtime.currentVideoId;
+        return item.videoId || null;
+      }
+
+      function startPositionTracking() {
+        stopPositionTracking();
+        runtime.positionSaveInterval = setInterval(saveCurrentPlaybackPosition, 3000);
+        runtime.timeReadoutInterval = setInterval(updateLiveTimeIndicators, 500);
+      }
+
+      function stopPositionTracking() {
+        if (runtime.positionSaveInterval) {
+          clearInterval(runtime.positionSaveInterval);
+          runtime.positionSaveInterval = null;
+        }
+        if (runtime.timeReadoutInterval) {
+          clearInterval(runtime.timeReadoutInterval);
+          runtime.timeReadoutInterval = null;
+        }
+      }
+
+      function saveCurrentPlaybackPosition() {
+        const player = runtime.ytPlayer;
+        const item = getActiveItem();
+        const subj = getActiveSubject();
+        if (!player || !item || !subj || typeof player.getCurrentTime !== "function") return;
+
+        let current = 0;
+        let duration = 0;
+        try {
+          current = Math.floor(player.getCurrentTime() || 0);
+          duration = Math.floor(player.getDuration() || 0);
+        } catch (_) {
+          return;
+        }
+
+        if (current <= 0) return;
+
+        const vId = getCurrentEffectiveVideoId(item);
+        if (vId) {
+          // If within 10s of end, don't overwrite with near-end position
+          state.positions[vId] = (duration > 30 && current >= duration - 10) ? 0 : current;
+        }
+
+        state.lastPlayed = {
+          subjectId: subj.id,
+          subjectName: subj.name,
+          itemId: item.id,
+          videoId: vId,
+          title: item.title,
+          position: current,
+          updatedAt: Date.now()
+        };
+
+        saveState();
+        updateQueueItemTimeInDom(item.id, current);
+      }
+
+      function updateLiveTimeIndicators() {
+        const player = runtime.ytPlayer;
+        if (!player || typeof player.getCurrentTime !== "function") return;
+        let cur = 0;
+        let dur = 0;
+        try {
+          cur = player.getCurrentTime() || 0;
+          dur = player.getDuration() || 0;
+        } catch (_) {
+          return;
+        }
+        document.getElementById("player-time-readout").textContent =
+          formatSeconds(cur) + " / " + formatSeconds(dur);
+
+        // Update note composer live timestamp unless user already started typing
+        if (runtime.lockedNoteTime === null) {
+          document.getElementById("note-captured-time").textContent = formatSeconds(cur);
+        }
+      }
+
+      /* ========================================================================
+         SECTION 5: STUDY TIMER & SESSION LOGGING
+         ======================================================================== */
+      function setTimerPreset(workMin, breakMin) {
+        state.timerPrefs.workMinutes = clampInt(workMin, 1, 180, 25);
+        state.timerPrefs.breakMinutes = clampInt(breakMin, 1, 60, 5);
+        saveState();
+        stopTimerInterval();
+        runtime.timer.running = false;
+        runtime.timer.phase = "work";
+        runtime.timer.elapsedWorkSecondsThisRun = 0;
+        resetTimerToCurrentPhase();
+        renderTimerUI();
+      }
+
+      function resetTimerToCurrentPhase() {
+        stopTimerInterval();
+        runtime.timer.running = false;
+        const mins = runtime.timer.phase === "work"
+          ? state.timerPrefs.workMinutes
+          : state.timerPrefs.breakMinutes;
+        runtime.timer.totalPhaseSeconds = mins * 60;
+        runtime.timer.remainingSeconds = mins * 60;
+        runtime.timer.elapsedWorkSecondsThisRun = 0;
+        renderTimerUI();
+      }
+
+      function toggleTimerRunning() {
+        if (runtime.timer.running) {
+          stopTimerInterval();
+          runtime.timer.running = false;
+          renderTimerUI();
+          return;
+        }
+
+        runtime.timer.running = true;
+        runtime.timer.startedAtMs = Date.now();
+        let lastTick = Date.now();
+
+        runtime.timer.intervalId = setInterval(function () {
+          const now = Date.now();
+          const delta = Math.max(1, Math.round((now - lastTick) / 1000));
+          lastTick = now;
+
+          runtime.timer.remainingSeconds = Math.max(0, runtime.timer.remainingSeconds - delta);
+          if (runtime.timer.phase === "work") {
+            runtime.timer.elapsedWorkSecondsThisRun += delta;
+          }
+
+          renderTimerClockOnly();
+
+          if (runtime.timer.remainingSeconds <= 0) {
+            handleTimerPhaseComplete();
+          }
+        }, 1000);
+
+        renderTimerUI();
+      }
+
+      function stopTimerInterval() {
+        if (runtime.timer.intervalId) {
+          clearInterval(runtime.timer.intervalId);
+          runtime.timer.intervalId = null;
+        }
+      }
+
+      function handleTimerPhaseComplete() {
+        stopTimerInterval();
+        runtime.timer.running = false;
+        playDeskBell();
+
+        if (runtime.timer.phase === "work") {
+          const subj = getActiveSubject();
+          const minutesLogged = Math.max(1, Math.round(runtime.timer.totalPhaseSeconds / 60));
+          logStudySession(subj ? subj.id : null, minutesLogged, "pomodoro");
+          runtime.timer.elapsedWorkSecondsThisRun = 0;
+          runtime.timer.phase = "break";
+          resetTimerToCurrentPhase();
+
+          showNotice(
+            "Study block complete (" + minutesLogged + "m logged to " +
+            (subj ? subj.name : "Desk") + "). Take a " + state.timerPrefs.breakMinutes + "m break.",
+            [
+              {
+                label: "Start break",
+                primary: true,
+                onClick: function () {
+                  hideNotice();
+                  toggleTimerRunning();
+                }
+              },
+              {
+                label: "Skip break",
+                primary: false,
+                onClick: function () {
+                  hideNotice();
+                  runtime.timer.phase = "work";
+                  resetTimerToCurrentPhase();
+                }
+              }
+            ]
+          );
+        } else {
+          runtime.timer.phase = "work";
+          resetTimerToCurrentPhase();
+          showNotice("Break finished. Ready for the next study block.", [
+            {
+              label: "Start study",
+              primary: true,
+              onClick: function () {
+                hideNotice();
+                toggleTimerRunning();
+              }
+            },
+            {
+              label: "Dismiss",
+              primary: false,
+              onClick: hideNotice
+            }
+          ]);
+        }
+      }
+
+      function logElapsedNow() {
+        const secs = runtime.timer.elapsedWorkSecondsThisRun;
+        if (secs < 30) {
+          showNotice("Study for at least 30 seconds before logging a partial block.", [
+            { label: "Dismiss", primary: false, onClick: hideNotice }
+          ]);
+          return;
+        }
+        const mins = Math.max(1, Math.round(secs / 60));
+        const subj = getActiveSubject();
+        logStudySession(subj ? subj.id : null, mins, "manual");
+        runtime.timer.elapsedWorkSecondsThisRun = 0;
+        showNotice("Logged " + mins + "m to " + (subj ? subj.name : "Desk") + ".", [
+          { label: "Dismiss", primary: false, onClick: hideNotice }
+        ]);
+      }
+
+      function logStudySession(subjectId, minutes, kind) {
+        if (!minutes || minutes <= 0) return;
+        state.sessions.push({
+          id: uid("sess"),
+          subjectId: subjectId,
+          minutes: minutes,
+          completedAt: Date.now(),
+          kind: kind || "pomodoro"
+        });
+        saveState();
+        renderStudySummary();
+        renderSubjectIndex();
+      }
+
+      function playDeskBell() {
+        if (!state.timerPrefs.soundEnabled) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(660, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 0.6);
+          gain.gain.setValueAtTime(0.14, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.75);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.8);
+        } catch (_) {
+          // Audio playback blocked or unsupported
+        }
+      }
+
+      function showNotice(text, actions) {
+        const strip = document.getElementById("break-notice-strip");
+        document.getElementById("break-notice-text").textContent = text;
+        const actionsEl = document.getElementById("break-notice-actions");
+        actionsEl.innerHTML = "";
+        (actions || []).forEach(function (act) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn btn-sm " + (act.primary ? "btn-ink" : "");
+          btn.textContent = act.label;
+          btn.addEventListener("click", act.onClick);
+          actionsEl.appendChild(btn);
+        });
+        strip.classList.remove("is-hidden");
+      }
+
+      function hideNotice() {
+        document.getElementById("break-notice-strip").classList.add("is-hidden");
+      }
+
+      function toggleFocusMode() {
+        const active = document.body.classList.toggle("is-focus-mode");
+        document.getElementById("focus-mode-label").textContent = active ? "Exit Focus" : "Focus Mode";
+      }
+
+      /* ========================================================================
+         SECTION 6: TIMESTAMPED NOTES
+         ======================================================================== */
+      function getNotesKeyForActive() {
+        const item = getActiveItem();
+        if (!item) return null;
+        // Bind notes to the specific YouTube video ID when available, else item ID
+        const vId = getCurrentEffectiveVideoId(item);
+        return vId ? "vid:" + vId : "item:" + item.id;
+      }
+
+      function getCurrentPlayerSecondsSafe() {
+        try {
+          if (runtime.ytPlayer && typeof runtime.ytPlayer.getCurrentTime === "function") {
+            return Math.floor(runtime.ytPlayer.getCurrentTime() || 0);
+          }
+        } catch (_) {}
+        const item = getActiveItem();
+        const vId = getCurrentEffectiveVideoId(item);
+        return (vId && state.positions[vId]) ? Math.floor(state.positions[vId]) : 0;
+      }
+
+      function addTimestampedNote(text) {
+        const trimmed = String(text || "").trim();
+        if (!trimmed) return;
+        const key = getNotesKeyForActive();
+        if (!key) return;
+
+        const time = runtime.lockedNoteTime !== null
+          ? runtime.lockedNoteTime
+          : getCurrentPlayerSecondsSafe();
+
+        if (!Array.isArray(state.notes[key])) {
+          state.notes[key] = [];
+        }
+        state.notes[key].push({
+          id: uid("note"),
+          time: time,
+          text: trimmed,
+          createdAt: Date.now()
+        });
+        // Keep chronological order by timestamp
+        state.notes[key].sort(function (a, b) {
+          return a.time - b.time || a.createdAt - b.createdAt;
+        });
+
+        runtime.lockedNoteTime = null;
+        saveState();
+        renderNotes();
+      }
+
+      function jumpToNoteTimestamp(seconds) {
+        if (!runtime.ytPlayer || typeof runtime.ytPlayer.seekTo !== "function") return;
+        hideOverlay();
+        runtime.ytPlayer.seekTo(seconds, true);
+        runtime.ytPlayer.playVideo();
+      }
+
+      function deleteNote(key, noteId) {
+        if (!Array.isArray(state.notes[key])) return;
+        state.notes[key] = state.notes[key].filter(function (n) { return n.id !== noteId; });
+        saveState();
+        renderNotes();
+      }
+
+      function editNote(key, noteId) {
+        const list = state.notes[key];
+        if (!Array.isArray(list)) return;
+        const note = list.find(function (n) { return n.id === noteId; });
+        if (!note) return;
+        const nextText = prompt("Edit note at " + formatSeconds(note.time) + ":", note.text);
+        if (nextText === null) return;
+        const cleaned = nextText.trim();
+        if (!cleaned) return;
+        note.text = cleaned;
+        saveState();
+        renderNotes();
+      }
+
+      /* ========================================================================
+         SECTION 7: SUBJECT & QUEUE MUTATIONS
+         ======================================================================== */
+      function selectSubject(subjectId) {
+        saveCurrentPlaybackPosition();
+        state.activeSubjectId = subjectId;
+        const subj = getActiveSubject();
+        // If current active item doesn't belong to this subject, select first unwatched or first item
+        if (subj && !subj.items.some(i => i.id === state.activeItemId)) {
+          const firstUnwatched = subj.items.find(i => !i.watched);
+          state.activeItemId = firstUnwatched ? firstUnwatched.id : (subj.items[0]?.id || null);
+        }
+        saveState();
+        closeMobileDrawer();
+        renderAll();
+
+        const item = getActiveItem();
+        if (item) {
+          loadItemIntoPlayer(item, false);
+        } else {
+          showEmptySubjectOverlay();
+        }
+      }
+
+      function selectAndLoadItem(itemId, autoplay) {
+        saveCurrentPlaybackPosition();
+        state.activeItemId = itemId;
+        saveState();
+        renderQueue();
+        const item = getActiveItem();
+        if (item) {
+          loadItemIntoPlayer(item, autoplay);
+        }
+      }
+
+      function toggleItemWatched(itemId, forceValue) {
+        const subj = getActiveSubject();
+        if (!subj) return;
+        const item = subj.items.find(i => i.id === itemId);
+        if (!item) return;
+        item.watched = typeof forceValue === "boolean" ? forceValue : !item.watched;
+        saveState();
+        renderSubjectIndex();
+        renderQueue();
+        renderTopBarSubjectMeta();
+        updatePlayerSubbar();
+      }
+
+      function removeQueueItem(itemId) {
+        const subj = getActiveSubject();
+        if (!subj) return;
+        const wasActive = state.activeItemId === itemId;
+        subj.items = subj.items.filter(i => i.id !== itemId);
+        if (wasActive) {
+          state.activeItemId = subj.items[0] ? subj.items[0].id : null;
+        }
+        saveState();
+        renderSubjectIndex();
+        renderQueue();
+        renderTopBarSubjectMeta();
+        if (wasActive) {
+          const next = getActiveItem();
+          if (next) loadItemIntoPlayer(next, false);
+          else showEmptySubjectOverlay();
+        }
+      }
+
+      function moveQueueItem(itemId, delta) {
+        const subj = getActiveSubject();
+        if (!subj) return;
+        const idx = subj.items.findIndex(i => i.id === itemId);
+        const target = idx + delta;
+        if (idx < 0 || target < 0 || target >= subj.items.length) return;
+        const temp = subj.items[idx];
+        subj.items[idx] = subj.items[target];
+        subj.items[target] = temp;
+        saveState();
+        renderQueue();
+        updatePlayerSubbar();
+      }
+
+      function findAdjacentItem(delta) {
+        const subj = getActiveSubject();
+        if (!subj || !subj.items.length) return null;
+        const idx = subj.items.findIndex(i => i.id === state.activeItemId);
+        if (idx < 0) return null;
+        return subj.items[idx + delta] || null;
+      }
+
+      function moveSubject(subjectId, delta) {
+        const idx = state.subjects.findIndex(s => s.id === subjectId);
+        if (idx < 0) return;
+        const group = state.subjects[idx].group;
+        let target = idx + delta;
+        while (target >= 0 && target < state.subjects.length && state.subjects[target].group !== group) {
+          target += delta;
+        }
+        if (target < 0 || target >= state.subjects.length) return;
+        const temp = state.subjects[idx];
+        state.subjects[idx] = state.subjects[target];
+        state.subjects[target] = temp;
+        saveState();
+        renderSubjectIndex();
+        renderStudySummary();
+      }
+
+      function deleteSubject(subjectId) {
+        if (state.subjects.length <= 1) {
+          alert("Keep at least one subject in your Study Desk.");
+          return;
+        }
+        const subj = state.subjects.find(s => s.id === subjectId);
+        if (!subj) return;
+        const msg = subj.items.length
+          ? 'Remove "' + subj.name + '" and its ' + subj.items.length + " queued items?"
+          : 'Remove "' + subj.name + '"?';
+        if (!confirm(msg)) return;
+
+        state.subjects = state.subjects.filter(s => s.id !== subjectId);
+        if (state.activeSubjectId === subjectId) {
+          state.activeSubjectId = state.subjects[0].id;
+          state.activeItemId = state.subjects[0].items[0]?.id || null;
+        }
+        saveState();
+        renderAll();
+        const item = getActiveItem();
+        if (item) loadItemIntoPlayer(item, false);
+        else showEmptySubjectOverlay();
+      }
+
+      function showEmptySubjectOverlay() {
+        runtime.currentVideoId = null;
+        stopPositionTracking();
+        renderNowPlayingBar();
+        renderNotes();
+        updatePlayerSubbar();
+        showOverlay(
+          "Empty subject",
+          "Add playlist, channel or video",
+          "Paste a YouTube lecture, playlist, or channel link into the Subject Queue on the right to start.",
+          []
+        );
+      }
+
+      /* ========================================================================
+         SECTION 8: UI RENDERING
+         ======================================================================== */
+      function renderAll() {
+        renderSubjectIndex();
+        renderTopBarSubjectMeta();
+        renderTimerUI();
+        renderResumeStrip();
+        renderNowPlayingBar();
+        renderQueue();
+        renderNotes();
+        renderStudySummary();
+        updatePlayerSubbar();
+      }
+
+      function renderSubjectIndex() {
+        const container = document.getElementById("subject-index-container");
+        container.innerHTML = "";
+
+        // Preserve heading order based on first appearance in state.subjects
+        const groupOrder = [];
+        const grouped = {};
+        state.subjects.forEach(function (subj) {
+          if (!grouped[subj.group]) {
+            grouped[subj.group] = [];
+            groupOrder.push(subj.group);
+          }
+          grouped[subj.group].push(subj);
+        });
+
+        let globalIndex = 0;
+
+        groupOrder.forEach(function (groupName) {
+          const heading = document.createElement("h2");
+          heading.className = "group-heading";
+          heading.textContent = groupName;
+          container.appendChild(heading);
+
+          const ul = document.createElement("ul");
+          ul.className = "subject-list";
+
+          grouped[groupName].forEach(function (subj) {
+            globalIndex += 1;
+            const isActive = subj.id === state.activeSubjectId;
+            const watchedCount = subj.items.filter(i => i.watched).length;
+            const totalCount = subj.items.length;
+
+            const li = document.createElement("li");
+            li.className = "subject-row" + (isActive ? " is-active" : "");
+
+            const tabBtn = document.createElement("button");
+            tabBtn.type = "button";
+            tabBtn.className = "subject-tab-btn";
+            tabBtn.addEventListener("click", function () {
+              selectSubject(subj.id);
+            });
+
+            const top = document.createElement("div");
+            top.className = "subject-tab-top";
+
+            const numSpan = document.createElement("span");
+            numSpan.className = "subject-num";
+            numSpan.textContent = String(globalIndex).padStart(2, "0");
+
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "subject-name";
+            nameSpan.textContent = subj.name;
+
+            top.appendChild(numSpan);
+            top.appendChild(nameSpan);
+
+            const meta = document.createElement("div");
+            meta.className = "subject-meta";
+            meta.textContent = totalCount
+              ? watchedCount + "/" + totalCount + " done"
+              : "Empty";
+
+            tabBtn.appendChild(top);
+            tabBtn.appendChild(meta);
+
+            const actions = document.createElement("div");
+            actions.className = "subject-row-actions";
+
+            actions.appendChild(makeIconButton("Move up", "M4 9.5L8 5.5l4 4", function () {
+              moveSubject(subj.id, -1);
+            }));
+            actions.appendChild(makeIconButton("Move down", "M4 6.5L8 10.5l4-4", function () {
+              moveSubject(subj.id, 1);
+            }));
+            actions.appendChild(makeIconButton("Rename subject", "M11 2.5l2.5 2.5L5.5 13H3v-2.5L11 2.5z", function () {
+              openRenameSubjectDialog(subj);
+            }));
+            actions.appendChild(makeIconButton("Delete subject", "M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8.5h5l.5-8.5", function () {
+              deleteSubject(subj.id);
+            }, true));
+
+            li.appendChild(tabBtn);
+            li.appendChild(actions);
+            ul.appendChild(li);
+          });
+
+          container.appendChild(ul);
+        });
+      }
+
+      function renderTopBarSubjectMeta() {
+        const subj = getActiveSubject();
+        const titleEl = document.getElementById("active-subject-title");
+        const progEl = document.getElementById("active-subject-progress");
+        if (!subj) {
+          titleEl.textContent = "No subject";
+          progEl.textContent = "";
+          return;
+        }
+        titleEl.textContent = subj.name;
+        const done = subj.items.filter(i => i.watched).length;
+        const total = subj.items.length;
+        progEl.textContent = done + " / " + total + " watched";
+      }
+
+      function renderNowPlayingBar() {
+        const subj = getActiveSubject();
+        const item = getActiveItem();
+        const titleEl = document.getElementById("now-playing-title");
+        const metaEl = document.getElementById("now-playing-meta");
+        if (!item) {
+          titleEl.textContent = "No lecture selected";
+          metaEl.textContent = subj ? subj.name : "";
+          return;
+        }
+        titleEl.textContent = (item.type === "playlist" && runtime.currentTrackTitle)
+          ? item.title + " — " + runtime.currentTrackTitle
+          : item.title;
+        const typeLabel = item.type === "playlist"
+          ? "Playlist"
+          : (item.type === "channel" ? "Channel" : "Lecture");
+        const parts = [];
+        if (subj) parts.push(subj.name);
+        parts.push(typeLabel);
+        if (item.isSample) parts.push("Sample");
+        metaEl.textContent = parts.join(" · ");
+      }
+
+      function renderQueue() {
+        const subj = getActiveSubject();
+        const listEl = document.getElementById("queue-list");
+        const emptyEl = document.getElementById("queue-empty");
+        const countEl = document.getElementById("queue-count-label");
+        const fillEl = document.getElementById("subject-progress-fill");
+
+        listEl.innerHTML = "";
+
+        if (!subj || subj.items.length === 0) {
+          emptyEl.classList.remove("is-hidden");
+          countEl.textContent = "0 items";
+          fillEl.style.width = "0%";
+          return;
+        }
+
+        emptyEl.classList.add("is-hidden");
+        const watchedCount = subj.items.filter(i => i.watched).length;
+        countEl.textContent = subj.items.length + (subj.items.length === 1 ? " item" : " items");
+        fillEl.style.width = Math.round((watchedCount / subj.items.length) * 100) + "%";
+
+        subj.items.forEach(function (item, idx) {
+          const li = document.createElement("li");
+          li.className = "queue-item"
+            + (item.id === state.activeItemId ? " is-playing" : "")
+            + (item.watched ? " is-watched" : "");
+
+          // Watched checkbox button
+          const checkBtn = document.createElement("button");
+          checkBtn.type = "button";
+          checkBtn.className = "watch-check" + (item.watched ? " is-checked" : "");
+          checkBtn.setAttribute("aria-label", item.watched ? "Mark as unwatched" : "Mark as watched");
+          checkBtn.innerHTML = item.watched
+            ? '<svg class="ico" viewBox="0 0 16 16" style="width:12px;height:12px;"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>'
+            : "";
+          checkBtn.addEventListener("click", function () {
+            toggleItemWatched(item.id);
+          });
+
+          // Main clickable title + metadata
+          const main = document.createElement("div");
+          main.className = "queue-main";
+
+          const selectBtn = document.createElement("button");
+          selectBtn.type = "button";
+          selectBtn.className = "queue-select-btn";
+          selectBtn.addEventListener("click", function () {
+            selectAndLoadItem(item.id, true);
+          });
+
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "queue-title";
+          titleSpan.textContent = String(idx + 1).padStart(2, "0") + ". " + item.title;
+
+          const meta = document.createElement("div");
+          meta.className = "queue-meta";
+
+          const typeTag = document.createElement("span");
+          typeTag.className = "tag-inline";
+          typeTag.textContent = item.type;
+          meta.appendChild(typeTag);
+
+          if (item.isSample) {
+            const sampleTag = document.createElement("span");
+            sampleTag.className = "tag-inline is-sample";
+            sampleTag.textContent = "Sample";
+            meta.appendChild(sampleTag);
+
+            const removeSampleBtn = document.createElement("button");
+            removeSampleBtn.type = "button";
+            removeSampleBtn.className = "btn btn-sm btn-accent";
+            removeSampleBtn.textContent = "Remove sample";
+            removeSampleBtn.addEventListener("click", function (ev) {
+              ev.stopPropagation();
+              removeQueueItem(item.id);
+            });
+            meta.appendChild(removeSampleBtn);
+          }
+
+          const posSpan = document.createElement("span");
+          posSpan.setAttribute("data-queue-time", item.id);
+          const savedSec = item.videoId ? state.positions[item.videoId] : 0;
+          if (savedSec && savedSec > 5) {
+            posSpan.textContent = "at " + formatSeconds(savedSec);
+          } else if (item.type === "playlist" && item.lastPlaylistIndex > 0) {
+            posSpan.textContent = "track #" + (item.lastPlaylistIndex + 1);
+          }
+          meta.appendChild(posSpan);
+
+          selectBtn.appendChild(titleSpan);
+          selectBtn.appendChild(meta);
+          main.appendChild(selectBtn);
+
+          // Row controls (up, down, one-click delete)
+          const actions = document.createElement("div");
+          actions.className = "queue-actions";
+
+          actions.appendChild(makeIconButton("Move up", "M4 9.5L8 5.5l4 4", function () {
+            moveQueueItem(item.id, -1);
+          }));
+          actions.appendChild(makeIconButton("Move down", "M4 6.5L8 10.5l4-4", function () {
+            moveQueueItem(item.id, 1);
+          }));
+          actions.appendChild(makeIconButton(
+            item.isSample ? "Remove sample video" : "Remove from queue",
+            "M4 4l8 8M12 4l-8 8",
+            function () {
+              removeQueueItem(item.id);
+            },
+            true
+          ));
+
+          li.appendChild(checkBtn);
+          li.appendChild(main);
+          li.appendChild(actions);
+          listEl.appendChild(li);
+        });
+      }
+
+      function updateQueueItemTimeInDom(itemId, seconds) {
+        const el = document.querySelector('[data-queue-time="' + itemId + '"]');
+        if (el) {
+          el.textContent = seconds > 5 ? "at " + formatSeconds(seconds) : "";
+        }
+      }
+
+      function updatePlayerSubbar() {
+        const item = getActiveItem();
+        const watchBtn = document.getElementById("toggle-watched-btn");
+        const prevBtn = document.getElementById("prev-queue-btn");
+        const nextBtn = document.getElementById("next-queue-btn");
+        const plPrev = document.getElementById("playlist-prev-track-btn");
+        const plNext = document.getElementById("playlist-next-track-btn");
+
+        if (!item) {
+          watchBtn.disabled = true;
+          watchBtn.textContent = "Mark watched";
+          prevBtn.disabled = true;
+          nextBtn.disabled = true;
+          plPrev.classList.add("is-hidden");
+          plNext.classList.add("is-hidden");
+          return;
+        }
+
+        watchBtn.disabled = false;
+        watchBtn.textContent = item.watched ? "Watched (undo)" : "Mark watched";
+        prevBtn.disabled = !findAdjacentItem(-1);
+        nextBtn.disabled = !findAdjacentItem(1);
+
+        const isPl = item.type === "playlist" || (item.type === "channel" && Boolean(item.playlistId));
+        plPrev.classList.toggle("is-hidden", !isPl);
+        plNext.classList.toggle("is-hidden", !isPl);
+      }
+
+      function renderNotes() {
+        const item = getActiveItem();
+        const key = getNotesKeyForActive();
+        const listEl = document.getElementById("notes-list");
+        const emptyEl = document.getElementById("notes-empty");
+        const scopeEl = document.getElementById("notes-scope-label");
+        const inputEl = document.getElementById("note-input");
+        const submitEl = document.getElementById("note-submit-btn");
+
+        listEl.innerHTML = "";
+
+        if (!item || (item.type === "channel" && !item.playlistId)) {
+          scopeEl.textContent = "No lecture loaded";
+          inputEl.disabled = true;
+          submitEl.disabled = true;
+          emptyEl.classList.remove("is-hidden");
+          emptyEl.textContent = "Load a lecture to take timestamped notes. Click any timestamp in the margin to jump straight to that moment.";
+          return;
+        }
+
+        inputEl.disabled = false;
+        submitEl.disabled = false;
+        const notes = Array.isArray(state.notes[key]) ? state.notes[key] : [];
+        scopeEl.textContent = notes.length + (notes.length === 1 ? " note" : " notes") + " · " + truncateText(item.title, 34);
+
+        if (notes.length === 0) {
+          emptyEl.classList.remove("is-hidden");
+          emptyEl.textContent = "No notes pinned for this lecture yet. Type above and press Enter while watching.";
+          return;
+        }
+
+        emptyEl.classList.add("is-hidden");
+
+        notes.forEach(function (note) {
+          const li = document.createElement("li");
+          li.className = "note-row";
+
+          const tsBtn = document.createElement("button");
+          tsBtn.type = "button";
+          tsBtn.className = "note-ts-btn";
+          tsBtn.textContent = formatSeconds(note.time);
+          tsBtn.title = "Jump to " + formatSeconds(note.time);
+          tsBtn.addEventListener("click", function () {
+            jumpToNoteTimestamp(note.time);
+          });
+
+          const body = document.createElement("div");
+          body.className = "note-body";
+          body.textContent = note.text;
+
+          const actions = document.createElement("div");
+          actions.className = "note-row-actions";
+          actions.appendChild(makeIconButton("Edit note", "M11 2.5l2.5 2.5L5.5 13H3v-2.5L11 2.5z", function () {
+            editNote(key, note.id);
+          }));
+          actions.appendChild(makeIconButton("Delete note", "M4 4l8 8M12 4l-8 8", function () {
+            deleteNote(key, note.id);
+          }, true));
+
+          li.appendChild(tsBtn);
+          li.appendChild(body);
+          li.appendChild(actions);
+          listEl.appendChild(li);
+        });
+      }
+
+      function renderTimerUI() {
+        const tag = document.getElementById("timer-phase-tag");
+        const startBtn = document.getElementById("timer-start-btn");
+        const soundBtn = document.getElementById("sound-toggle-btn");
+
+        tag.textContent = runtime.timer.phase === "work" ? "Study" : "Break";
+        tag.classList.toggle("is-break", runtime.timer.phase === "break");
+        startBtn.textContent = runtime.timer.running ? "Pause" : "Start";
+        soundBtn.textContent = state.timerPrefs.soundEnabled ? "Bell: On" : "Bell: Off";
+
+        document.getElementById("custom-work-min").value = state.timerPrefs.workMinutes;
+        document.getElementById("custom-break-min").value = state.timerPrefs.breakMinutes;
+
+        document.querySelectorAll(".preset-btn").forEach(function (btn) {
+          const w = Number(btn.dataset.work);
+          const b = Number(btn.dataset.break);
+          btn.classList.toggle(
+            "is-selected",
+            w === state.timerPrefs.workMinutes && b === state.timerPrefs.breakMinutes
+          );
+        });
+
+        renderTimerClockOnly();
+      }
+
+      function renderTimerClockOnly() {
+        document.getElementById("timer-clock").textContent = formatSeconds(runtime.timer.remainingSeconds);
+      }
+
+      function renderResumeStrip() {
+        const strip = document.getElementById("resume-strip");
+        const lp = state.lastPlayed;
+        if (runtime.resumeDismissed || !lp || !lp.position || lp.position < 10) {
+          strip.classList.add("is-hidden");
+          return;
+        }
+        const subj = state.subjects.find(s => s.id === lp.subjectId);
+        const item = subj ? subj.items.find(i => i.id === lp.itemId) : null;
+        if (!subj || !item || item.watched) {
+          strip.classList.add("is-hidden");
+          return;
+        }
+        document.getElementById("resume-text").textContent =
+          "Resume " + subj.name + " — " + item.title + " (" + formatSeconds(lp.position) + ")";
+        strip.classList.remove("is-hidden");
+      }
+
+      function renderStudySummary() {
+        const now = new Date();
+        const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const startOfWeek = startOfToday - 6 * 24 * 60 * 60 * 1000;
+
+        let todayTotal = 0;
+        let weekTotal = 0;
+        const perSubjToday = {};
+        const perSubjWeek = {};
+
+        state.sessions.forEach(function (s) {
+          const mins = Number(s.minutes) || 0;
+          if (s.completedAt >= startOfWeek) {
+            weekTotal += mins;
+            if (s.subjectId) {
+              perSubjWeek[s.subjectId] = (perSubjWeek[s.subjectId] || 0) + mins;
+            }
+          }
+          if (s.completedAt >= startOfToday) {
+            todayTotal += mins;
+            if (s.subjectId) {
+              perSubjToday[s.subjectId] = (perSubjToday[s.subjectId] || 0) + mins;
+            }
+          }
+        });
+
+        document.getElementById("today-time-stat").textContent = formatMinutes(todayTotal);
+        document.getElementById("week-time-stat").textContent = formatMinutes(weekTotal);
+        document.getElementById("ledger-total-note").textContent = formatMinutes(weekTotal) + " this week";
+
+        const tbody = document.getElementById("ledger-tbody");
+        tbody.innerHTML = "";
+        state.subjects.forEach(function (subj) {
+          const tr = document.createElement("tr");
+          const tdName = document.createElement("td");
+          tdName.textContent = subj.name;
+
+          const tdToday = document.createElement("td");
+          tdToday.className = "mono";
+          tdToday.textContent = formatMinutes(perSubjToday[subj.id] || 0);
+
+          const tdWeek = document.createElement("td");
+          tdWeek.className = "mono";
+          tdWeek.textContent = formatMinutes(perSubjWeek[subj.id] || 0);
+
+          tr.appendChild(tdName);
+          tr.appendChild(tdToday);
+          tr.appendChild(tdWeek);
+          tbody.appendChild(tr);
+        });
+      }
+
+      /* ========================================================================
+         SECTION 9: SUBJECT MODAL & LINK INTAKE
+         ======================================================================== */
+      let subjectDialogMode = { mode: "add", subjectId: null };
+
+      function openAddSubjectDialog() {
+        subjectDialogMode = { mode: "add", subjectId: null };
+        document.getElementById("subject-dialog-title").textContent = "Add subject";
+        document.getElementById("subject-name-input").value = "";
+        document.getElementById("subject-group-field").classList.remove("is-hidden");
+        populateGroupSelect();
+        document.getElementById("subject-custom-group-field").classList.add("is-hidden");
+        document.getElementById("subject-dialog").showModal();
+        document.getElementById("subject-name-input").focus();
+      }
+
+      function openRenameSubjectDialog(subj) {
+        subjectDialogMode = { mode: "rename", subjectId: subj.id };
+        document.getElementById("subject-dialog-title").textContent = "Rename subject";
+        document.getElementById("subject-name-input").value = subj.name;
+        document.getElementById("subject-group-field").classList.remove("is-hidden");
+        populateGroupSelect(subj.group);
+        document.getElementById("subject-custom-group-field").classList.add("is-hidden");
+        document.getElementById("subject-dialog").showModal();
+        document.getElementById("subject-name-input").focus();
+      }
+
+      function populateGroupSelect(selectedGroup) {
+        const select = document.getElementById("subject-group-select");
+        const existingGroups = Array.from(new Set(
+          ["AKTU 7th Semester", "Additional Courses"].concat(state.subjects.map(s => s.group))
+        ));
+        select.innerHTML = "";
+        existingGroups.forEach(function (g) {
+          const opt = document.createElement("option");
+          opt.value = g;
+          opt.textContent = g;
+          select.appendChild(opt);
+        });
+        const customOpt = document.createElement("option");
+        customOpt.value = "__custom__";
+        customOpt.textContent = "New group heading...";
+        select.appendChild(customOpt);
+
+        if (selectedGroup && existingGroups.includes(selectedGroup)) {
+          select.value = selectedGroup;
+        }
+      }
+
+      function handleSubjectDialogSubmit(e) {
+        e.preventDefault();
+        const name = document.getElementById("subject-name-input").value.trim();
+        if (!name) return;
+
+        let group = document.getElementById("subject-group-select").value;
+        if (group === "__custom__") {
+          group = document.getElementById("subject-custom-group-input").value.trim() || "Additional Courses";
+        }
+
+        if (subjectDialogMode.mode === "add") {
+          const newSubj = {
+            id: uid("subj"),
+            group: group,
+            name: name,
+            items: []
+          };
+          state.subjects.push(newSubj);
+          state.activeSubjectId = newSubj.id;
+          state.activeItemId = null;
+          saveState();
+          renderAll();
+          showEmptySubjectOverlay();
+        } else {
+          const subj = state.subjects.find(s => s.id === subjectDialogMode.subjectId);
+          if (subj) {
+            subj.name = name;
+            subj.group = group;
+            saveState();
+            renderAll();
+          }
+        }
+        document.getElementById("subject-dialog").close();
+      }
+
+      function updateLinkInputPreview() {
+        const raw = document.getElementById("link-url-input").value.trim();
+        const extra = document.getElementById("add-link-extra");
+        const hint = document.getElementById("parse-hint");
+
+        if (!raw) {
+          extra.classList.add("is-hidden");
+          hint.textContent = "";
+          hint.classList.remove("is-error");
+          return;
+        }
+
+        extra.classList.remove("is-hidden");
+        const parsed = parseYouTubeInput(raw);
+        hint.innerHTML = "";
+
+        if (!parsed.ok) {
+          hint.classList.add("is-error");
+          hint.textContent = parsed.reason;
+          return;
+        }
+
+        hint.classList.remove("is-error");
+
+        if (parsed.kind === "both") {
+          const text = document.createElement("span");
+          text.textContent = "Detected video + playlist:";
+          const toggle = document.createElement("button");
+          toggle.type = "button";
+          toggle.className = "btn btn-sm";
+          toggle.textContent = runtime.bothModeChoice === "playlist" ? "Mode: Playlist (switch to single video)" : "Mode: Single video (switch to playlist)";
+          toggle.addEventListener("click", function () {
+            runtime.bothModeChoice = runtime.bothModeChoice === "playlist" ? "video" : "playlist";
+            updateLinkInputPreview();
+          });
+          hint.appendChild(text);
+          hint.appendChild(toggle);
+        } else if (parsed.kind === "channel") {
+          hint.textContent = parsed.playlistId
+            ? "Detected channel uploads playlist (" + parsed.playlistId + ")."
+            : "Detected channel handle (" + parsed.channelId + "). Saves as bookmark.";
+        } else if (parsed.kind === "playlist") {
+          hint.textContent = "Detected YouTube playlist (" + parsed.playlistId + ").";
+        } else {
+          hint.textContent = "Detected YouTube video (" + parsed.videoId + ")" +
+            (parsed.startSeconds ? " starting at " + formatSeconds(parsed.startSeconds) : "") + ".";
+        }
+      }
+
+      function handleAddLinkSubmit(e) {
+        e.preventDefault();
+        const subj = getActiveSubject();
+        if (!subj) return;
+
+        const urlInput = document.getElementById("link-url-input");
+        const titleInput = document.getElementById("link-title-input");
+        const parsed = parseYouTubeInput(urlInput.value);
+
+        if (!parsed.ok) {
+          updateLinkInputPreview();
+          return;
+        }
+
+        let itemType = parsed.kind;
+        let videoId = parsed.videoId;
+        let playlistId = parsed.playlistId;
+
+        if (parsed.kind === "both") {
+          if (runtime.bothModeChoice === "video") {
+            itemType = "video";
+            playlistId = null;
+          } else {
+            itemType = "playlist";
+            videoId = null;
+          }
+        }
+
+        const customTitle = titleInput.value.trim();
+        const newItem = {
+          id: uid("item"),
+          type: itemType,
+          videoId: videoId,
+          playlistId: playlistId,
+          channelId: parsed.channelId,
+          title: customTitle || parsed.defaultTitle,
+          url: parsed.url,
+          watched: false,
+          isSample: false,
+          addedAt: Date.now(),
+          lastPlaylistIndex: 0,
+          startSeconds: parsed.startSeconds || 0
+        };
+
+        subj.items.push(newItem);
+        const shouldLoadImmediately = !state.activeItemId || subj.items.length === 1;
+        if (shouldLoadImmediately) {
+          state.activeItemId = newItem.id;
+        }
+
+        urlInput.value = "";
+        titleInput.value = "";
+        updateLinkInputPreview();
+        saveState();
+        renderSubjectIndex();
+        renderTopBarSubjectMeta();
+        renderQueue();
+
+        if (shouldLoadImmediately) {
+          loadItemIntoPlayer(newItem, true);
+        }
+      }
+
+      /* ========================================================================
+         SECTION 10: UTILITIES & EVENT WIRING
+         ======================================================================== */
+      function applyTheme(themeName) {
+        const next = themeName === "lamp" ? "lamp" : "paper";
+        document.documentElement.setAttribute("data-theme", next);
+        document.getElementById("theme-toggle-label").textContent = next === "lamp" ? "Paper" : "Lamp-lit";
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute("content", next === "lamp" ? "#1B1815" : "#F6F1E7");
+        }
+      }
+
+      function closeMobileDrawer() {
+        document.body.classList.remove("is-drawer-open");
+      }
+
+      function makeIconButton(label, pathD, onClick, isDanger) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "icon-btn" + (isDanger ? " is-danger" : "");
+        btn.title = label;
+        btn.setAttribute("aria-label", label);
+        btn.innerHTML = '<svg class="ico" viewBox="0 0 16 16"><path d="' + pathD + '"/></svg>';
+        btn.addEventListener("click", function (ev) {
+          ev.stopPropagation();
+          onClick();
+        });
+        return btn;
+      }
+
+      function formatSeconds(sec) {
+        const total = Math.max(0, Math.floor(Number(sec) || 0));
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        if (h > 0) {
+          return h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+        }
+        return m + ":" + String(s).padStart(2, "0");
+      }
+
+      function formatMinutes(totalMin) {
+        const m = Math.max(0, Math.round(Number(totalMin) || 0));
+        if (m < 60) return m + "m";
+        const h = Math.floor(m / 60);
+        const rem = m % 60;
+        return rem ? h + "h " + rem + "m" : h + "h";
+      }
+
+      function truncateText(str, max) {
+        return str.length > max ? str.slice(0, max - 1) + "..." : str;
+      }
+
+      function clampInt(val, min, max, fallback) {
+        const n = parseInt(val, 10);
+        if (Number.isNaN(n)) return fallback;
+        return Math.min(max, Math.max(min, n));
+      }
+
+      function uid(prefix) {
+        return prefix + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+      }
+
+      function wireEvents() {
+        // Mobile subject drawer
+        document.getElementById("open-drawer-btn").addEventListener("click", function () {
+          document.body.classList.add("is-drawer-open");
+        });
+        document.getElementById("close-drawer-btn").addEventListener("click", closeMobileDrawer);
+        document.getElementById("drawer-backdrop").addEventListener("click", closeMobileDrawer);
+
+        // Theme toggle
+        document.getElementById("theme-toggle-btn").addEventListener("click", function () {
+          state.theme = state.theme === "lamp" ? "paper" : "lamp";
+          saveState();
+          applyTheme(state.theme);
+        });
+
+        // Backup Export / Import
+        document.getElementById("export-btn").addEventListener("click", exportBackupJson);
+        document.getElementById("import-btn").addEventListener("click", function () {
+          document.getElementById("import-file-input").click();
+        });
+        document.getElementById("import-file-input").addEventListener("change", function (e) {
+          if (e.target.files && e.target.files[0]) {
+            importBackupJson(e.target.files[0]);
+            e.target.value = "";
+          }
+        });
+
+        // Subject Add / Dialog
+        document.getElementById("add-subject-btn").addEventListener("click", openAddSubjectDialog);
+        document.getElementById("subject-dialog-cancel").addEventListener("click", function () {
+          document.getElementById("subject-dialog").close();
+        });
+        document.getElementById("subject-group-select").addEventListener("change", function (e) {
+          document.getElementById("subject-custom-group-field")
+            .classList.toggle("is-hidden", e.target.value !== "__custom__");
+        });
+        document.getElementById("subject-dialog-form").addEventListener("submit", handleSubjectDialogSubmit);
+
+        // Timer controls
+        document.getElementById("timer-start-btn").addEventListener("click", toggleTimerRunning);
+        document.getElementById("timer-reset-btn").addEventListener("click", resetTimerToCurrentPhase);
+        document.getElementById("timer-log-btn").addEventListener("click", logElapsedNow);
+        document.querySelectorAll(".preset-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            setTimerPreset(btn.dataset.work, btn.dataset.break);
+          });
+        });
+        document.getElementById("apply-custom-timer-btn").addEventListener("click", function () {
+          setTimerPreset(
+            document.getElementById("custom-work-min").value,
+            document.getElementById("custom-break-min").value
+          );
+        });
+        document.getElementById("sound-toggle-btn").addEventListener("click", function () {
+          state.timerPrefs.soundEnabled = !state.timerPrefs.soundEnabled;
+          saveState();
+          renderTimerUI();
+        });
+        document.getElementById("focus-mode-btn").addEventListener("click", toggleFocusMode);
+
+        // Resume strip
+        document.getElementById("resume-go-btn").addEventListener("click", function () {
+          const lp = state.lastPlayed;
+          if (!lp) return;
+          runtime.resumeDismissed = true;
+          state.activeSubjectId = lp.subjectId;
+          state.activeItemId = lp.itemId;
+          saveState();
+          renderAll();
+          const item = getActiveItem();
+          if (item) loadItemIntoPlayer(item, true);
+        });
+        document.getElementById("resume-dismiss-btn").addEventListener("click", function () {
+          runtime.resumeDismissed = true;
+          renderResumeStrip();
+        });
+
+        // Player subbar
+        document.getElementById("toggle-watched-btn").addEventListener("click", function () {
+          const item = getActiveItem();
+          if (item) toggleItemWatched(item.id);
+        });
+        document.getElementById("prev-queue-btn").addEventListener("click", function () {
+          const prev = findAdjacentItem(-1);
+          if (prev) selectAndLoadItem(prev.id, true);
+        });
+        document.getElementById("next-queue-btn").addEventListener("click", function () {
+          const next = findAdjacentItem(1);
+          if (next) selectAndLoadItem(next.id, true);
+        });
+        document.getElementById("playlist-prev-track-btn").addEventListener("click", function () {
+          if (runtime.ytPlayer && typeof runtime.ytPlayer.previousVideo === "function") {
+            runtime.ytPlayer.previousVideo();
+          }
+        });
+        document.getElementById("playlist-next-track-btn").addEventListener("click", function () {
+          if (runtime.ytPlayer && typeof runtime.ytPlayer.nextVideo === "function") {
+            runtime.ytPlayer.nextVideo();
+          }
+        });
+
+        // Add link intake
+        document.getElementById("link-url-input").addEventListener("input", updateLinkInputPreview);
+        document.getElementById("add-link-form").addEventListener("submit", handleAddLinkSubmit);
+
+        // Notes composer: lock timestamp as soon as user starts typing
+        const noteInput = document.getElementById("note-input");
+        noteInput.addEventListener("input", function () {
+          if (noteInput.value.trim().length > 0 && runtime.lockedNoteTime === null) {
+            runtime.lockedNoteTime = getCurrentPlayerSecondsSafe();
+            document.getElementById("note-captured-time").textContent = formatSeconds(runtime.lockedNoteTime);
+          } else if (noteInput.value.length === 0) {
+            runtime.lockedNoteTime = null;
+          }
+        });
+        document.getElementById("note-sync-time-btn").addEventListener("click", function () {
+          runtime.lockedNoteTime = getCurrentPlayerSecondsSafe();
+          document.getElementById("note-captured-time").textContent = formatSeconds(runtime.lockedNoteTime);
+          noteInput.focus();
+        });
+        document.getElementById("note-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          addTimestampedNote(noteInput.value);
+          noteInput.value = "";
+          document.getElementById("note-captured-time").textContent = formatSeconds(getCurrentPlayerSecondsSafe());
+        });
+
+        // Save position before page closes
+        window.addEventListener("beforeunload", saveCurrentPlaybackPosition);
+      }
+
+      function checkFileProtocolNotice() {
+        if (window.location.protocol !== "file:") return;
+        showNotice(
+          "Running from file:// — browsers strip the HTTP Referer on file:// URLs, which causes YouTube Error 153. Host this file on GitHub Pages (https://) for one-click access, or run a local server.",
+          [
+            { label: "Dismiss", primary: false, onClick: hideNotice }
+          ]
+        );
+      }
+
+      /* ========================================================================
+         SECTION 11: BOOTSTRAP
+         ======================================================================== */
+      function init() {
+        loadState();
+        ensureActiveSubjectValid();
+
+        // Select initial item in active subject if none selected yet
+        const subj = getActiveSubject();
+        if (subj && !subj.items.some(i => i.id === state.activeItemId)) {
+          state.activeItemId = subj.items[0] ? subj.items[0].id : null;
+        }
+
+        applyTheme(state.theme);
+        resetTimerToCurrentPhase();
+        wireEvents();
+        renderAll();
+        initYouTubeIframeAPI();
+        checkFileProtocolNotice();
+
+        const initialItem = getActiveItem();
+        if (initialItem) {
+          loadItemIntoPlayer(initialItem, false);
+        } else {
+          showEmptySubjectOverlay();
+        }
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
