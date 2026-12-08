@@ -1949,7 +1949,7 @@
          SECTION 1: STATE & PHASE 2 EXTENSION HOOKS
          ======================================================================== */
       const STORAGE_KEY = "studyDesk.v1";
-      const SCHEMA_VERSION = 2;
+      const SCHEMA_VERSION = 3;
 
       /**
        * Creates the initial preloaded notebook state.
@@ -1994,13 +1994,26 @@
             name: "Project Management",
             items: [
               {
-                id: "item-pm-boe070",
-                type: "playlist",
-                videoId: null,
-                playlistId: "PLRLB5WCqU54VtetcXjKSDJ5AluOBxOeEX",
+                id: "item-pm-boe070-u1p1",
+                type: "video",
+                videoId: "U_eyKuYF1Ug",
+                playlistId: null,
                 channelId: null,
                 title: "U1 P1 | Characteristics of a project, types of project | Project Management | AKTU Final | BOE070",
-                url: "https://www.youtube.com/playlist?list=PLRLB5WCqU54VtetcXjKSDJ5AluOBxOeEX",
+                url: "https://www.youtube.com/watch?v=U_eyKuYF1Ug",
+                watched: false,
+                isSample: false,
+                addedAt: Date.now(),
+                lastPlaylistIndex: 0
+              },
+              {
+                id: "item-pm-boe070-oneshot",
+                type: "playlist",
+                videoId: null,
+                playlistId: "PLh11ucJN276IRIjxBBFetCU6HBQKuz3nN",
+                channelId: null,
+                title: "Project Management | All Units | One Shot | BOE070 | PYQ Solutions | Aktu Exams",
+                url: "https://www.youtube.com/playlist?list=PLh11ucJN276IRIjxBBFetCU6HBQKuz3nN",
                 watched: false,
                 isSample: false,
                 addedAt: Date.now(),
@@ -2127,26 +2140,45 @@
         const prevVersion = Number(parsed.version) || 1;
         const subjects = parsed.subjects.map(normalizeSubject);
 
-        if (prevVersion < 2) {
+        let activeItemId = typeof parsed.activeItemId === "string" ? parsed.activeItemId : null;
+
+        if (prevVersion < 3) {
           const pm = subjects.find(function (s) {
             return s.id === "subj-pm" || s.name.toLowerCase() === "project management";
           });
-          const plId = "PLRLB5WCqU54VtetcXjKSDJ5AluOBxOeEX";
-          if (pm && !pm.items.some(function (i) { return i.playlistId === plId; })) {
-            pm.items.push({
-              id: "item-pm-boe070",
-              type: "playlist",
-              videoId: null,
-              playlistId: plId,
-              channelId: null,
-              title: "U1 P1 | Characteristics of a project, types of project | Project Management | AKTU Final | BOE070",
-              url: "https://www.youtube.com/playlist?list=" + plId,
-              watched: false,
-              isSample: false,
-              addedAt: Date.now(),
-              lastPlaylistIndex: 0,
-              startSeconds: 0
+          if (pm) {
+            // Remove the embed-blocked playlist (Error 150) and replace with verified playable items
+            const blockedPlId = "PLRLB5WCqU54VtetcXjKSDJ5AluOBxOeEX";
+            pm.items = pm.items.filter(function (i) {
+              return i.id !== "item-pm-boe070" && i.playlistId !== blockedPlId;
             });
+
+            if (!pm.items.some(function (i) { return i.videoId === "U_eyKuYF1Ug"; })) {
+              pm.items.unshift(normalizeItem({
+                id: "item-pm-boe070-u1p1",
+                type: "video",
+                videoId: "U_eyKuYF1Ug",
+                title: "U1 P1 | Characteristics of a project, types of project | Project Management | AKTU Final | BOE070",
+                url: "https://www.youtube.com/watch?v=U_eyKuYF1Ug",
+                addedAt: Date.now()
+              }));
+            }
+
+            const openPlId = "PLh11ucJN276IRIjxBBFetCU6HBQKuz3nN";
+            if (!pm.items.some(function (i) { return i.playlistId === openPlId; })) {
+              pm.items.push(normalizeItem({
+                id: "item-pm-boe070-oneshot",
+                type: "playlist",
+                playlistId: openPlId,
+                title: "Project Management | All Units | One Shot | BOE070 | PYQ Solutions | Aktu Exams",
+                url: "https://www.youtube.com/playlist?list=" + openPlId,
+                addedAt: Date.now()
+              }));
+            }
+
+            if (activeItemId === "item-pm-boe070") {
+              activeItemId = "item-pm-boe070-u1p1";
+            }
           }
         }
 
@@ -2156,7 +2188,7 @@
           activeSubjectId: typeof parsed.activeSubjectId === "string"
             ? parsed.activeSubjectId
             : (subjects[0] ? subjects[0].id : null),
-          activeItemId: typeof parsed.activeItemId === "string" ? parsed.activeItemId : null,
+          activeItemId: activeItemId,
           lastPlayed: parsed.lastPlayed && typeof parsed.lastPlayed === "object" ? parsed.lastPlayed : null,
           subjects: subjects,
           positions: parsed.positions && typeof parsed.positions === "object" ? parsed.positions : {},
